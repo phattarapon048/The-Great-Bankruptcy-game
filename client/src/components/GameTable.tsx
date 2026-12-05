@@ -41,7 +41,11 @@ import { BlackMarketModal } from './modals/BlackMarketModal';
 import { TargetSelectorModal } from './modals/TargetSelectorModal';
 import { SeeFutureModal } from './modals/SeeFutureModal';
 import { FavorGiveModal } from './modals/FavorGiveModal';
-import { DefuseModal } from './modals/DefuseModal';
+import {
+  DefenseTearOverlay,
+  DefuseModal,
+  TornDefenseEffect,
+} from './modals/DefuseModal';
 import { ReinsertModal } from './modals/ReinsertModal';
 
 interface GameTableProps {
@@ -107,12 +111,16 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [pickingMirrorCard, setPickingMirrorCard] = useState<Card | null>(null);
   const [activeSkillEffect, setActiveSkillEffect] =
     useState<ActiveSkillEffect | null>(null);
+  const [tornDefenseEffect, setTornDefenseEffect] =
+    useState<TornDefenseEffect | null>(null);
+  const [delayReinsertModal, setDelayReinsertModal] = useState(false);
 
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
   const prevDefuseIdRef = useRef<string | null>(null);
   const prevIsMyTurnRef = useRef<boolean>(false);
   const skillFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tearFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const me = state.players.find((p) => p.id === state.myId);
   const isMyTurn = state.currentTurnPlayerId === state.myId && Boolean(me?.alive);
@@ -205,6 +213,19 @@ export const GameTable: React.FC<GameTableProps> = ({
     if (state.lastBanner.survived) {
       sound.playDefuseSuccess();
       sound.speakThai('รอดตายหวุดหวิดครับ!', { rate: 1.12, pitch: 1.08 });
+      if (tearFxTimerRef.current) clearTimeout(tearFxTimerRef.current);
+      setTornDefenseEffect({
+        key: `${state.lastBanner.id}_${Date.now()}`,
+        shieldUsed: state.lastBanner.shieldUsed ?? 'BAILOUT',
+        playerName: state.lastBanner.playerName,
+      });
+      if (state.lastBanner.playerId === state.myId) {
+        setDelayReinsertModal(true);
+      }
+      tearFxTimerRef.current = setTimeout(() => {
+        setTornDefenseEffect(null);
+        setDelayReinsertModal(false);
+      }, 1150);
     } else {
       sound.playBankruptcyAlarm();
       sound.speakThai(
@@ -235,6 +256,17 @@ export const GameTable: React.FC<GameTableProps> = ({
 
   const executePlayCard = async (card: Card) => {
     setSelectedCardId(null);
+
+    // Handle drag-to-play of BAILOUT directly when defending Bankruptcy!
+    if (
+      state.turnSubPhase === 'RESOLVING_DEFUSE' &&
+      state.pendingDefuse?.playerId === state.myId &&
+      card.type === 'BAILOUT' &&
+      !state.pendingDefuse.hasTycoonShield
+    ) {
+      await onDefuse('BAILOUT');
+      return;
+    }
 
     // Handle drag-to-play of STOP or MIRROR directly during Action Window!
     if (state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow) {
@@ -476,6 +508,9 @@ export const GameTable: React.FC<GameTableProps> = ({
       {/* Bespoke Skill VFX Overlay */}
       <SkillEffectOverlay effect={activeSkillEffect} />
 
+      {/* Torn Defense Card Rip Animation Overlay */}
+      <DefenseTearOverlay effect={tornDefenseEffect} />
+
       {/* Floating Reactions Overlay */}
       <FloatingReactionsOverlay reactions={floatingReactions} />
 
@@ -492,6 +527,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onInterruptBribeStop={(coinIds) =>
           void onBlackMarket('BM_5_STOP', coinIds)
         }
+        onDefuseBailout={() => void onDefuse('BAILOUT')}
         onClearSelection={() => setSelectedCardId(null)}
         onDragStateChange={setDragInfo}
         onDraw={() => {
@@ -596,10 +632,11 @@ export const GameTable: React.FC<GameTableProps> = ({
           <DefuseModal defuse={state.pendingDefuse} onDefuse={onDefuse} />
         )}
 
-      {/* Re-insert Bankruptcy Modal */}
+      {/* Re-insert Bankruptcy Modal (appears right after Torn Defense Card animation finishes!) */}
       {state.turnSubPhase === 'RESOLVING_REINSERT' &&
         state.pendingReinsert &&
-        state.pendingReinsert.playerId === state.myId && (
+        state.pendingReinsert.playerId === state.myId &&
+        !delayReinsertModal && (
           <ReinsertModal
             reinsert={state.pendingReinsert}
             onReinsert={onReinsert}

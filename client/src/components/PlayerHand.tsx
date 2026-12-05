@@ -48,6 +48,7 @@ interface PlayerHandProps {
   onInterruptStop: (cardId: string) => void;
   onInterruptMirror: (card: Card) => void;
   onInterruptBribeStop: (coinCardIds: string[]) => void;
+  onDefuseBailout: () => void;
   onClearSelection: () => void;
   onDragStateChange: (info: DraggingCardInfo | null) => void;
   onDraw: () => void;
@@ -73,10 +74,26 @@ export function getCardPlayability(
   }
 
   if (card.type === 'BAILOUT') {
+    if (
+      state.turnSubPhase === 'RESOLVING_DEFUSE' &&
+      state.pendingDefuse?.playerId === state.myId
+    ) {
+      if (state.pendingDefuse.hasTycoonShield) {
+        return {
+          canPlay: false,
+          disabledReason:
+            'คุณมี "โล่เจ้าสัว 10฿" — บังคับใช้โล่ 10฿ ป้องกันก่อน!',
+        };
+      }
+      return {
+        canPlay: true,
+        extraHint: '🛡️ แตะหรือลากขึ้นโต๊ะเพื่อใช้การ์ดกองทุนกู้ชีพทันที!',
+      };
+    }
     return {
       canPlay: false,
       disabledReason:
-        'การ์ด "กองทุน" จะเปิดให้ใช้โดยอัตโนมัติทันทีที่คุณจั่วโดน "ล้มละลาย"',
+        'การ์ด "กองทุน" จะเด้งกระพริบให้กดใช้ทันทีเมื่อคุณจั่วโดน "ล้มละลาย"',
     };
   }
 
@@ -189,6 +206,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   onInterruptStop,
   onInterruptMirror,
   onInterruptBribeStop,
+  onDefuseBailout,
   onClearSelection,
   onDragStateChange,
   onDraw,
@@ -201,6 +219,13 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
   const isActionWindow =
     state.turnSubPhase === 'ACTION_WINDOW' && Boolean(state.actionWindow);
+  const isMyDefuse =
+    state.turnSubPhase === 'RESOLVING_DEFUSE' &&
+    state.pendingDefuse?.playerId === state.myId;
+  const canBailoutDefuseNow =
+    isMyDefuse &&
+    Boolean(state.pendingDefuse?.hasBailoutCard) &&
+    !state.pendingDefuse?.hasTycoonShield;
   const awTopItem = state.actionWindow?.stack[state.actionWindow.stack.length - 1];
   const isAwTopActor = awTopItem?.actorId === state.myId;
   const canInterruptStop =
@@ -732,8 +757,12 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                   card.type === 'STOP' && canInterruptStop;
                 const isMirrorInterrupt =
                   card.type === 'MIRROR' && canInterruptMirror;
-                const isInterruptReady = isStopInterrupt || isMirrorInterrupt;
-                const isDimmedByWindow = isActionWindow && !isInterruptReady;
+                const isBailoutDefuse =
+                  card.type === 'BAILOUT' && canBailoutDefuseNow;
+                const isInterruptReady =
+                  isStopInterrupt || isMirrorInterrupt || isBailoutDefuse;
+                const isDimmedByWindow =
+                  (isActionWindow || isMyDefuse) && !isInterruptReady;
 
                 const isDebtBlocked =
                   state.pendingDraws > 0 &&
@@ -781,17 +810,23 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                               : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
                     ].join(' ')}
                   >
-                    {/* Glowing Floating Action Badge Above Usable Interrupt Cards */}
+                    {/* Glowing Floating Action Badge Above Usable Interrupt / Bailout Cards */}
                     {isInterruptReady && (
                       <div
                         className={[
                           'pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide border shadow-lg animate-bounce',
                           isStopInterrupt
                             ? 'bg-gradient-to-r from-rose-600 to-red-500 text-white border-rose-200 shadow-rose-500/60'
-                            : 'bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 border-white shadow-sky-400/60',
+                            : isBailoutDefuse
+                              ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-slate-950 border-white shadow-emerald-400/70'
+                              : 'bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 border-white shadow-sky-400/60',
                         ].join(' ')}
                       >
-                        {isStopInterrupt ? '⚡ กดขัดขวาง!' : '🪞 กดสะท้อน!'}
+                        {isStopInterrupt
+                          ? '⚡ กดขัดขวาง!'
+                          : isBailoutDefuse
+                            ? '🛡️ กดใช้กองทุน!'
+                            : '🪞 กดสะท้อน!'}
                       </div>
                     )}
 
@@ -808,6 +843,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                           : '',
                         isStopInterrupt ? 'animate-interrupt-rose' : '',
                         isMirrorInterrupt ? 'animate-interrupt-sky' : '',
+                        isBailoutDefuse ? 'animate-interrupt-emerald' : '',
                       ].join(' ')}
                       onClick={() => {
                         if (suppressNextClickRef.current) return;
@@ -817,6 +853,10 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                         }
                         if (isMirrorInterrupt) {
                           onInterruptMirror(card);
+                          return;
+                        }
+                        if (isBailoutDefuse) {
+                          onDefuseBailout();
                           return;
                         }
                         onTapCard(card);
@@ -832,7 +872,8 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                 const mid = (totalFanSlots - 1) / 2;
                 const offset = idx - mid;
                 const isWalletInterrupt = canInterruptBribeStop;
-                const isWalletDimmed = isActionWindow && !isWalletInterrupt;
+                const isWalletDimmed =
+                  (isActionWindow || isMyDefuse) && !isWalletInterrupt;
                 const angle =
                   walletSelected || isWalletInterrupt || totalFanSlots <= 1
                     ? 0

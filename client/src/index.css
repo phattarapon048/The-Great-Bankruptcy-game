@@ -1045,3 +1045,85 @@
 .group[data-animated="true"] .art-anim-pulse {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+
+/* Bankruptcy Hit Damage Vignette + Emerald Bailout Blink + Torn Defense Card Animation */
+@keyframes damage-vignette-pulse {
+  0%, 100% {
+    box-shadow: inset 0 0 80px 18px rgba(220, 38, 38, 0.72), inset 0 0 180px 30px rgba(127, 29, 29, 0.55);
+  }
+  50% {
+    box-shadow: inset 0 0 115px 32px rgba(239, 68, 68, 0.92), inset 0 0 240px 55px rgba(153, 27, 27, 0.75);
+  }
+}
+
+@keyframes interrupt-card-blink-emerald {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #6EE7B7, 0 0 24px 5px rgba(16, 185, 129, 0.88), 0 12px 26px rgba(0, 0, 0, 0.7);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 5px #FFFFFF, 0 0 42px 12px rgba(52, 211, 153, 1), 0 16px 34px rgba(16, 185, 129, 0.55);
+    filter: brightness(1.16);
+  }
+}
+
+@keyframes defense-tear-left {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-4px, -6px, 0) rotate(-3deg) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-86px, 48px, 0) rotate(-24deg) scale(0.92);
+  }
+}
+
+@keyframes defense-tear-right {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(4px, -6px, 0) rotate(3deg) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(86px, 48px, 0) rotate(24deg) scale(0.92);
+  }
+}
+
+@keyframes defense-rip-slash {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+  22% {
+    opacity: 1;
+    transform: scaleY(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1.3);
+  }
+}
+
+.animate-damage-vignette {
+  animation: damage-vignette-pulse 1.15s ease-in-out infinite;
+}
+.animate-interrupt-emerald {
+  animation: interrupt-card-blink-emerald 0.78s ease-in-out infinite;
+}
+.animate-defense-tear-left {
+  animation: defense-tear-left 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-defense-tear-right {
+  animation: defense-tear-right 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-defense-rip-slash {
+  animation: defense-rip-slash 0.85s ease-out forwards;
+}

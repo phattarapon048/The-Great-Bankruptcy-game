@@ -1904,6 +1904,11 @@ export class GameEngine {
     const player = this.requirePlayer(room, playerId);
 
     if (shield === 'BAILOUT') {
+      if (player.tycoonShieldCoins.length > 0) {
+        throw new Error(
+          'คุณมี "กองทุนเจ้าสัว 10 เหรียญ" อยู่ — ต้องใช้โล่ 10 เหรียญป้องกันก่อน!'
+        );
+      }
       const idx = player.hand.findIndex((c) => c.type === 'BAILOUT');
       if (idx === -1) throw new Error('คุณไม่มีการ์ด "กองทุน" ในมือ');
       const [bailoutCard] = player.hand.splice(idx, 1);
