@@ -25,15 +25,20 @@ import {
   TurnSubPhase,
 } from '../../shared/types';
 import {
+  ALL_CARD_TYPES,
+  AUTO_DECK_STYLES,
   BLACK_MARKET_DEALS,
   BLOCKED_BY_DRAW_DEBT,
   CARD_DEFINITIONS,
+  createDeckFromCounts,
   createFull124Deck,
   getCoinValue,
   isCoinCard,
   isSkillCard,
   MIRRORABLE_SKILL_TYPES,
+  resolveEffectiveDeckCounts,
   TARGETED_SKILL_TYPES,
+  validateDeckCounts,
 } from '../../shared/cards';
 import { BOT_PRESET_NAMES, CEO_AVATARS, QUICK_TAUNTS } from '../../shared/avatars';
 import { findExactCoinSubset } from '../../shared/coins';
@@ -421,6 +426,8 @@ export class GameEngine {
       settings: {
         actionWindowSec: 5,
         turnTimeoutSec: 45,
+        deckMode: 'STANDARD',
+        autoDeckStyle: 'BALANCED',
       },
       turnSubPhase: 'ACTION',
       players: [player],
@@ -575,6 +582,7 @@ export class GameEngine {
     if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้นที่ปรับตั้งค่าห้องได้');
     if (room.phase !== 'LOBBY') throw new Error('ปรับตั้งค่าได้เฉพาะในหน้าล็อบบี้');
 
+    let deckChanged = false;
     if (
       partial.actionWindowSec !== undefined &&
       [3, 5, 8].includes(partial.actionWindowSec)
@@ -587,16 +595,55 @@ export class GameEngine {
     ) {
       room.settings.turnTimeoutSec = partial.turnTimeoutSec;
     }
+    if (
+      partial.deckMode !== undefined &&
+      ['STANDARD', 'AUTO', 'CUSTOM'].includes(partial.deckMode)
+    ) {
+      room.settings.deckMode = partial.deckMode;
+      deckChanged = true;
+    }
+    if (
+      partial.autoDeckStyle !== undefined &&
+      ['BALANCED', 'TURBO', 'CHAOS', 'TYCOON'].includes(partial.autoDeckStyle)
+    ) {
+      room.settings.autoDeckStyle = partial.autoDeckStyle;
+      deckChanged = true;
+    }
+    if (partial.customDeckCounts !== undefined) {
+      const sanitized: Partial<Record<(typeof ALL_CARD_TYPES)[number], number>> = {};
+      for (const type of ALL_CARD_TYPES) {
+        const raw = partial.customDeckCounts[type];
+        if (typeof raw === 'number' && Number.isFinite(raw)) {
+          sanitized[type] = Math.max(0, Math.min(30, Math.floor(raw)));
+        }
+      }
+      room.settings.customDeckCounts = sanitized;
+      deckChanged = true;
+    }
 
-    this.addLog(
-      room,
-      `⚙️ ตั้งค่าห้อง: Action Window ${room.settings.actionWindowSec} วิ | เวลาเทิร์น ${
-        room.settings.turnTimeoutSec === 0
-          ? 'ไม่จำกัด'
-          : `${room.settings.turnTimeoutSec} วิ`
-      }`,
-      'info'
-    );
+    if (deckChanged) {
+      const dm = room.settings.deckMode ?? 'STANDARD';
+      const styleInfo = AUTO_DECK_STYLES.find(
+        (s) => s.id === (room.settings.autoDeckStyle ?? 'BALANCED')
+      );
+      const label =
+        dm === 'STANDARD'
+          ? 'มาตรฐาน 124 ใบ'
+          : dm === 'AUTO'
+            ? `คำนวณอัตโนมัติ (${styleInfo?.emoji ?? '⚡'} ${styleInfo?.name ?? 'สมดุล'})`
+            : 'ปรับแต่งจำนวนการ์ดเอง';
+      this.addLog(room, `🃏 Host ตั้งค่ากองการ์ด: ${label}`, 'info');
+    } else {
+      this.addLog(
+        room,
+        `⚙️ ตั้งค่าห้อง: Action Window ${room.settings.actionWindowSec} วิ | เวลาเทิร์น ${
+          room.settings.turnTimeoutSec === 0
+            ? 'ไม่จำกัด'
+            : `${room.settings.turnTimeoutSec} วิ`
+        }`,
+        'info'
+      );
+    }
     this.syncAndBroadcast(room);
   }
 
@@ -827,37 +874,84 @@ export class GameEngine {
 
     this.clearAllTimers(room);
 
-    // Exact 124-Card Setup
-    const fullDeck = createFull124Deck();
-    const bankruptcyCards = fullDeck.filter((c) => c.type === 'BANKRUPTCY'); // 9
-    const bailoutCards = fullDeck.filter((c) => c.type === 'BAILOUT'); // 11
-    const mainPool = fullDeck.filter(
-      (c) => c.type !== 'BANKRUPTCY' && c.type !== 'BAILOUT'
-    ); // 104 (59 Skills + 45 Coins)
+    const deckMode = room.settings.deckMode ?? 'STANDARD';
+    let finalDrawDeck: Card[] = [];
+    let bankruptcyCount = 0;
+    let deckLabel = 'มาตรฐาน 124 ใบ';
 
-    shuffleInPlace(mainPool);
+    if (deckMode === 'STANDARD') {
+      // Exact 124-Card Standard Setup
+      const fullDeck = createFull124Deck();
+      const bankruptcyCards = fullDeck.filter((c) => c.type === 'BANKRUPTCY'); // 9
+      const bailoutCards = fullDeck.filter((c) => c.type === 'BAILOUT'); // 11
+      const mainPool = fullDeck.filter(
+        (c) => c.type !== 'BANKRUPTCY' && c.type !== 'BAILOUT'
+      ); // 104 (59 Skills + 45 Coins)
 
-    for (const p of room.players) {
-      p.alive = true;
-      p.eliminatedAt = undefined;
-      p.tycoonShieldCoins = [];
-      p.stats = createEmptyStats();
-      const dealt = mainPool.splice(0, 4);
-      const bailout = bailoutCards.pop();
-      if (!bailout) throw new Error('Internal deck error: insufficient BAILOUT cards');
-      p.hand = [...dealt, bailout];
+      shuffleInPlace(mainPool);
+
+      for (const p of room.players) {
+        p.alive = true;
+        p.eliminatedAt = undefined;
+        p.tycoonShieldCoins = [];
+        p.stats = createEmptyStats();
+        const dealt = mainPool.splice(0, 4);
+        const bailout = bailoutCards.pop();
+        if (!bailout) throw new Error('Internal deck error: insufficient BAILOUT cards');
+        p.hand = [...dealt, bailout];
+      }
+
+      const deckBailout = bailoutCards.pop();
+      bankruptcyCount = room.mode === 'HARDCORE' ? 9 : n - 1;
+      const selectedBankruptcies = bankruptcyCards.slice(0, bankruptcyCount);
+
+      finalDrawDeck = [
+        ...mainPool,
+        ...(deckBailout ? [deckBailout] : []),
+        ...selectedBankruptcies,
+      ];
+      shuffleInPlace(finalDrawDeck);
+    } else {
+      // Auto-Scaled (by player count + style) OR Custom Deck Setup
+      const counts = resolveEffectiveDeckCounts(n, room.mode, room.settings);
+      const validation = validateDeckCounts(counts, n);
+      if (!validation.valid) {
+        throw new Error(validation.error ?? 'จำนวนการ์ดที่ตั้งค่าไม่เพียงพอสำหรับการเริ่มเกม');
+      }
+
+      const builtDeck = createDeckFromCounts(counts);
+      const bankruptcyCards = builtDeck.filter((c) => c.type === 'BANKRUPTCY');
+      const bailoutCards = builtDeck.filter((c) => c.type === 'BAILOUT');
+      const mainPool = builtDeck.filter(
+        (c) => c.type !== 'BANKRUPTCY' && c.type !== 'BAILOUT'
+      );
+
+      shuffleInPlace(mainPool);
+
+      for (const p of room.players) {
+        p.alive = true;
+        p.eliminatedAt = undefined;
+        p.tycoonShieldCoins = [];
+        p.stats = createEmptyStats();
+        const dealt = mainPool.splice(0, 4);
+        const bailout = bailoutCards.pop();
+        if (!bailout) throw new Error('การ์ดกองทุนไม่เพียงพอสำหรับแจกเริ่มต้น');
+        p.hand = [...dealt, bailout];
+      }
+
+      bankruptcyCount = bankruptcyCards.length;
+      finalDrawDeck = [...mainPool, ...bailoutCards, ...bankruptcyCards];
+      shuffleInPlace(finalDrawDeck);
+
+      if (deckMode === 'AUTO') {
+        const styleInfo = AUTO_DECK_STYLES.find(
+          (s) => s.id === (room.settings.autoDeckStyle ?? 'BALANCED')
+        );
+        deckLabel = `อัตโนมัติ ${styleInfo?.emoji ?? '⚡'} ${styleInfo?.name ?? 'สมดุล'} (${validation.totalCards} ใบ)`;
+      } else {
+        deckLabel = `ปรับเอง (${validation.totalCards} ใบ)`;
+      }
     }
-
-    const deckBailout = bailoutCards.pop();
-    const bankruptcyCount = room.mode === 'HARDCORE' ? 9 : n - 1;
-    const selectedBankruptcies = bankruptcyCards.slice(0, bankruptcyCount);
-
-    const finalDrawDeck: Card[] = [
-      ...mainPool,
-      ...(deckBailout ? [deckBailout] : []),
-      ...selectedBankruptcies,
-    ];
-    shuffleInPlace(finalDrawDeck);
 
     room.phase = 'PLAYING';
     room.turnSubPhase = 'ACTION';
@@ -885,9 +979,7 @@ export class GameEngine {
 
     this.addLog(
       room,
-      `🚀 เริ่มศึก The Great Bankruptcy! (${n} CEO | โหมด ${
-        room.mode === 'NORMAL' ? 'ปกติ' : 'ฮาร์ดคอร์'
-      } | ล้มละลาย ${bankruptcyCount} ใบในกอง)`,
+      `🚀 เริ่มศึก The Great Bankruptcy! (${n} CEO | กองการ์ด: ${deckLabel} | ล้มละลาย ${bankruptcyCount} ใบในกอง)`,
       'success'
     );
     this.addLog(room, `🎯 เทิร์นแรกเป็นของ CEO ${firstPlayer.name}`, 'action');

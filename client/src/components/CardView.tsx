@@ -103,15 +103,16 @@ export const CARD_FRONT_THEMES: Record<TableThemeId, CardFrontThemeStyle> = {
   christmas_gala: {
     bodyStyle: {
       background:
-        'radial-gradient(circle at 50% 20%, rgba(255,255,255,0.1), transparent 60%), linear-gradient(160deg, #991B1B 0%, #6D1218 48%, #0E3F27 100%)',
+        'radial-gradient(circle at 50% 18%, rgba(254,240,138,0.22), transparent 55%), radial-gradient(circle at 18% 82%, rgba(22,163,74,0.34), transparent 52%), radial-gradient(1.5px 1.5px at 22% 38%, rgba(255,255,255,0.55), transparent), radial-gradient(1.5px 1.5px at 78% 64%, rgba(254,240,138,0.6), transparent), linear-gradient(160deg, #991B1B 0%, #6B0F1A 48%, #0E3B24 100%)',
     },
-    innerBorder: 'rgba(255, 255, 255, 0.85)',
-    cornerColor: '#FFFFFF',
-    titleBoxClass: 'bg-white border border-emerald-600/80',
-    titleTextClass: 'text-[#14291E]',
-    footerBorder: 'rgba(255, 255, 255, 0.4)',
-    footerTextClass: 'text-white/90',
-    diamondBg: '#FFFFFF',
+    innerBorder: 'rgba(253, 224, 71, 0.85)',
+    cornerColor: '#FDE047',
+    titleBoxClass:
+      'bg-gradient-to-b from-[#FFFDF7] via-[#FFF7E2] to-[#F5E4B8] border border-[#E5B842] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_rgba(0,0,0,0.28)]',
+    titleTextClass: 'text-[#7F1D1D]',
+    footerBorder: 'rgba(253, 224, 71, 0.45)',
+    footerTextClass: 'text-[#FEF08A]',
+    diamondBg: '#FDE047',
   },
 };
 
@@ -308,6 +309,49 @@ export const CardView: React.FC<CardViewProps> = ({
           innerPadding,
         ].join(' ')}
       >
+        {/* Deluxe Christmas Holiday Filigree & Snowflakes Watermark */}
+        {themeId === 'christmas_gala' && (
+          <svg
+            viewBox="0 0 130 185"
+            className="pointer-events-none absolute inset-0 w-full h-full opacity-45"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {/* Delicate inner white frost frame */}
+            <rect
+              x="4"
+              y="4"
+              width="122"
+              height="177"
+              rx="8"
+              stroke="#FFFFFF"
+              strokeOpacity="0.45"
+              strokeWidth="0.9"
+              strokeDasharray="3 3"
+            />
+            {/* Top-right & bottom-left snowflakes */}
+            <g stroke="#FEF08A" strokeOpacity="0.55" strokeWidth="1" strokeLinecap="round">
+              <line x1="108" y1="68" x2="108" y2="82" />
+              <line x1="101" y1="75" x2="115" y2="75" />
+              <line x1="103" y1="70" x2="113" y2="80" />
+              <line x1="113" y1="70" x2="103" y2="80" />
+            </g>
+            <g stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1" strokeLinecap="round">
+              <line x1="22" y1="120" x2="22" y2="132" />
+              <line x1="16" y1="126" x2="28" y2="126" />
+              <line x1="18" y1="122" x2="26" y2="130" />
+              <line x1="26" y1="122" x2="18" y2="130" />
+            </g>
+            {/* Subtle Holly Berries at Bottom Corners */}
+            <g opacity="0.85">
+              <circle cx="15" cy="171" r="2.2" fill="#EF4444" />
+              <circle cx="19" cy="173" r="1.9" fill="#FCA5A5" />
+              <circle cx="115" cy="171" r="2.2" fill="#EF4444" />
+              <circle cx="111" cy="173" r="1.9" fill="#FCA5A5" />
+            </g>
+          </svg>
+        )}
+
         {/* 4 Geometric Theme Corner Ornaments */}
         <span
           style={{ borderColor: frontTheme.cornerColor }}

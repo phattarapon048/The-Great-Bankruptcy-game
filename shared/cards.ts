@@ -1,4 +1,13 @@
-import { Card, CardDefinition, CardType, SkillCardType } from './types';
+import {
+  AutoDeckStyle,
+  Card,
+  CardDefinition,
+  CardType,
+  DeckCardCounts,
+  GameMode,
+  RoomSettings,
+  SkillCardType,
+} from './types';
 
 export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
   // Group A: Crisis & Financial Resources (65 cards)
@@ -216,12 +225,77 @@ export function getCoinValue(card: Card): number {
  * Generates the exact 124-card ecosystem (pure deck, unique IDs).
  */
 export function createFull124Deck(): Card[] {
-  const deck: Card[] = [];
-  const types = Object.keys(CARD_DEFINITIONS) as CardType[];
+  return createDeckFromCounts(getStandardDeckCounts());
+}
 
-  for (const type of types) {
+export const ALL_CARD_TYPES: CardType[] = [
+  'BANKRUPTCY',
+  'BAILOUT',
+  'COIN_1',
+  'COIN_2',
+  'COIN_3',
+  'SEE_FUTURE',
+  'DISCARD_ALL',
+  'MIMIC',
+  'SHUFFLE',
+  'STEAL',
+  'FAVOR',
+  'DRAW_TWO',
+  'SKIP',
+  'STOP',
+  'REVERSE',
+  'MIRROR',
+  'BOTTOM_DRAW',
+];
+
+export interface AutoDeckStyleInfo {
+  id: AutoDeckStyle;
+  name: string;
+  emoji: string;
+  shortDesc: string;
+}
+
+export const AUTO_DECK_STYLES: AutoDeckStyleInfo[] = [
+  {
+    id: 'BALANCED',
+    name: 'สมดุล (ปกติ)',
+    emoji: '⚖️',
+    shortDesc: 'สัดส่วนการ์ดสมดุลตามจำนวนคน ครบทุกสาย เล่นสนุกพอดีเวลา',
+  },
+  {
+    id: 'TURBO',
+    name: 'เกมไว (Turbo)',
+    emoji: '⚡',
+    shortDesc: 'ย่อกองสั้นลง ~30% ลุ้นจั่วเจอล้มละลายเร็ว จบรอบไวทันใจ',
+  },
+  {
+    id: 'CHAOS',
+    name: 'สกิลเดือด (Chaos)',
+    emoji: '💥',
+    shortDesc: 'อัดสกิลโจมตี ขัดขวาง สะท้อน ขโมย ก๊อปปี้เน้นๆ หักหลังกันมันส์',
+  },
+  {
+    id: 'TYCOON',
+    name: 'เศรษฐีตลาดมืด (Tycoon)',
+    emoji: '💰',
+    shortDesc: 'เพิ่มเหรียญทุน 1/2/3฿ เยอะพิเศษ ช้อปตลาดมืด-ซื้อโล่ 10฿ รัวๆ',
+  },
+];
+
+export function getStandardDeckCounts(): DeckCardCounts {
+  const counts = {} as DeckCardCounts;
+  for (const type of ALL_CARD_TYPES) {
+    counts[type] = CARD_DEFINITIONS[type].count;
+  }
+  return counts;
+}
+
+export function createDeckFromCounts(counts: DeckCardCounts): Card[] {
+  const deck: Card[] = [];
+  for (const type of ALL_CARD_TYPES) {
     const def = CARD_DEFINITIONS[type];
-    for (let i = 1; i <= def.count; i++) {
+    const qty = Math.max(0, Math.min(30, Math.floor(counts[type] ?? 0)));
+    for (let i = 1; i <= qty; i++) {
       deck.push({
         id: `${type}_${i}`,
         type: def.type,
@@ -233,8 +307,188 @@ export function createFull124Deck(): Card[] {
       });
     }
   }
-
   return deck;
+}
+
+/**
+ * Automatically computes a balanced card count distribution based on player count (2-10),
+ * game mode (NORMAL / HARDCORE), and chosen AutoDeckStyle.
+ */
+export function computeAutoScaledDeckCounts(
+  playerCount: number,
+  mode: GameMode,
+  style: AutoDeckStyle = 'BALANCED'
+): DeckCardCounts {
+  const n = Math.max(2, Math.min(10, Math.round(playerCount)));
+  // Smooth scale from ~0.50 (2p) to 1.00 (8-10p)
+  const baseScale = Math.min(1, 0.34 + n * 0.085);
+
+  const skillMult =
+    style === 'TURBO'
+      ? 0.72
+      : style === 'CHAOS'
+        ? 1.28
+        : style === 'TYCOON'
+          ? 0.85
+          : 1.0;
+
+  const coinMult =
+    style === 'TURBO'
+      ? 0.65
+      : style === 'CHAOS'
+        ? 0.65
+        : style === 'TYCOON'
+          ? 1.38
+          : 1.0;
+
+  const chaosBoostSet = new Set<CardType>([
+    'DRAW_TWO',
+    'STOP',
+    'MIRROR',
+    'STEAL',
+    'DISCARD_ALL',
+    'MIMIC',
+    'SHUFFLE',
+  ]);
+
+  const counts = {} as DeckCardCounts;
+
+  for (const type of ALL_CARD_TYPES) {
+    if (type === 'BANKRUPTCY') {
+      counts[type] =
+        mode === 'HARDCORE'
+          ? Math.min(12, Math.max(3, n + 2))
+          : Math.max(1, n - 1);
+      continue;
+    }
+
+    if (type === 'BAILOUT') {
+      // Everyone starts with 1 Bailout; TURBO adds 0 extra in deck, others add 1-2 extra
+      const extraInDeck = style === 'TURBO' ? 0 : n >= 7 ? 2 : 1;
+      counts[type] = Math.min(15, n + extraInDeck);
+      continue;
+    }
+
+    const std = CARD_DEFINITIONS[type].count;
+    if (isCoinCard(type)) {
+      const scaled = Math.round(std * baseScale * coinMult);
+      counts[type] = Math.max(3, Math.min(24, scaled));
+    } else {
+      const extraBoost =
+        style === 'CHAOS' && chaosBoostSet.has(type) ? 1.15 : 1.0;
+      const scaled = Math.round(std * baseScale * skillMult * extraBoost);
+      const minSkill = style === 'TURBO' ? 1 : 2;
+      counts[type] = Math.max(minSkill, Math.min(15, scaled));
+    }
+  }
+
+  // Safety guarantee: main pool must cover 4 starting cards per player + at least 10 draw cards
+  const minMainPool = n * 4 + (style === 'TURBO' ? 8 : 12);
+  let mainPoolCount = ALL_CARD_TYPES.filter(
+    (t) => t !== 'BANKRUPTCY' && t !== 'BAILOUT'
+  ).reduce((sum, t) => sum + counts[t], 0);
+
+  const padOrder: CardType[] = [
+    'STOP',
+    'DRAW_TWO',
+    'SKIP',
+    'COIN_2',
+    'STEAL',
+    'REVERSE',
+    'COIN_1',
+    'COIN_3',
+  ];
+  let padIdx = 0;
+  while (mainPoolCount < minMainPool) {
+    const t = padOrder[padIdx % padOrder.length];
+    counts[t] += 1;
+    mainPoolCount += 1;
+    padIdx += 1;
+  }
+
+  return counts;
+}
+
+export function resolveEffectiveDeckCounts(
+  playerCount: number,
+  mode: GameMode,
+  settings?: RoomSettings
+): DeckCardCounts {
+  const deckMode = settings?.deckMode ?? 'STANDARD';
+  if (deckMode === 'AUTO') {
+    return computeAutoScaledDeckCounts(
+      playerCount,
+      mode,
+      settings?.autoDeckStyle ?? 'BALANCED'
+    );
+  }
+  if (deckMode === 'CUSTOM' && settings?.customDeckCounts) {
+    const base = getStandardDeckCounts();
+    for (const type of ALL_CARD_TYPES) {
+      const val = settings.customDeckCounts[type];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        base[type] = Math.max(0, Math.min(30, Math.floor(val)));
+      }
+    }
+    return base;
+  }
+  return getStandardDeckCounts();
+}
+
+export function validateDeckCounts(
+  counts: DeckCardCounts,
+  playerCount: number
+): {
+  valid: boolean;
+  error?: string;
+  totalCards: number;
+  mainPoolCount: number;
+  drawDeckAfterDeal: number;
+} {
+  const n = Math.max(2, Math.min(10, Math.round(playerCount)));
+  const totalCards = ALL_CARD_TYPES.reduce((s, t) => s + (counts[t] ?? 0), 0);
+  const bailouts = counts.BAILOUT ?? 0;
+  const bankruptcies = counts.BANKRUPTCY ?? 0;
+  const mainPoolCount = totalCards - bailouts - bankruptcies;
+  const neededForDeal = n * 4;
+  const remainingMain = mainPoolCount - neededForDeal;
+  const extraBailouts = Math.max(0, bailouts - n);
+  const drawDeckAfterDeal = remainingMain + extraBailouts + bankruptcies;
+
+  if (bailouts < n) {
+    return {
+      valid: false,
+      error: `การ์ด "กองทุน" ต้องมีอย่างน้อย ${n} ใบ (เท่าจำนวนผู้เล่น เพื่อแจกเริ่มต้นคนละ 1 ใบ)`,
+      totalCards,
+      mainPoolCount,
+      drawDeckAfterDeal,
+    };
+  }
+  if (bankruptcies < 1) {
+    return {
+      valid: false,
+      error: 'ต้องมีการ์ด "ล้มละลาย" อย่างน้อย 1 ใบในกอง',
+      totalCards,
+      mainPoolCount,
+      drawDeckAfterDeal,
+    };
+  }
+  if (mainPoolCount < neededForDeal + 4) {
+    return {
+      valid: false,
+      error: `การ์ดสกิลและเหรียญรวมกันต้องมีอย่างน้อย ${neededForDeal + 4} ใบ (ตอนนี้มี ${mainPoolCount} ใบ)`,
+      totalCards,
+      mainPoolCount,
+      drawDeckAfterDeal,
+    };
+  }
+
+  return {
+    valid: true,
+    totalCards,
+    mainPoolCount,
+    drawDeckAfterDeal,
+  };
 }
 
 export interface BlackMarketDealDef {

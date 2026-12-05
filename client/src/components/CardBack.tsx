@@ -83,15 +83,15 @@ const BACK_PALETTES: Record<TableThemeId, BackPalette> = {
     ornament: 'sakura',
   },
   christmas_gala: {
-    // User exact spec: Green outer frame, Red inner frame, White lines & text!
+    // White outer rim -> Green outer frame -> Red inner panel -> White borders/snowflakes -> Bright Yellow text & clock!
     bgStyle: {
       background:
         'linear-gradient(160deg, #B91C1C 0%, #991B1B 55%, #7F1D1D 100%)',
     },
     borderHex: '#15803D',
-    gradStart: '#FFFFFF',
-    gradMid: '#FFFFFF',
-    gradEnd: '#F1F5F9',
+    gradStart: '#FEF08A',
+    gradMid: '#FDE047',
+    gradEnd: '#FACC15',
     dialFill: '#7F1D1D',
     motto: 'MERRY • CHRISTMAS',
     ornament: 'snowflake',
@@ -229,9 +229,9 @@ export const CardBack: React.FC<CardBackProps> = ({
         {/* Theme-Specific Top & Bottom Emblems */}
         {pal.ornament === 'snowflake' ? (
           <>
-            {/* Christmas Golden Snowflakes */}
+            {/* Christmas Crisp White Snowflakes */}
             {[26, 174].map((cy) => (
-              <g key={cy} stroke={pal.gradStart} strokeWidth="1.4" strokeLinecap="round">
+              <g key={cy} stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round">
                 <line x1="70" y1={cy - 9} x2="70" y2={cy + 9} />
                 <line x1="61" y1={cy} x2="79" y2={cy} />
                 <line x1="64" y1={cy - 6} x2="76" y2={cy + 6} />
@@ -317,8 +317,8 @@ export const CardBack: React.FC<CardBackProps> = ({
           cx="70"
           cy="100"
           r="25"
-          stroke={lineHex}
-          strokeOpacity={isChristmas ? '0.85' : '0.5'}
+          stroke={isChristmas ? '#FDE047' : lineHex}
+          strokeOpacity={isChristmas ? '0.88' : '0.5'}
           strokeWidth="1"
           strokeDasharray="2 3"
         />

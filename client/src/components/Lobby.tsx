@@ -7,6 +7,7 @@ import {
   Copy,
   Crown,
   Flame,
+  Layers,
   LogOut,
   Music,
   Palette,
@@ -14,6 +15,7 @@ import {
   Shield,
   Skull,
   SlidersHorizontal,
+  Sparkles,
   TrendingDown,
   UserPlus,
   Users,
@@ -22,7 +24,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { ClientGameState, GameMode, RoomSettings } from '../../../shared/types';
+import {
+  AUTO_DECK_STYLES,
+  resolveEffectiveDeckCounts,
+  validateDeckCounts,
+} from '../../../shared/cards';
 import { CEO_AVATARS, getAvatarById } from '../../../shared/avatars';
+import { DeckCustomizerModal } from './modals/DeckCustomizerModal';
 
 interface LobbyProps {
   gameState: ClientGameState | null;
@@ -63,6 +71,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [tab, setTab] = useState<'CREATE' | 'JOIN'>('CREATE');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showDeckCustomizer, setShowDeckCustomizer] = useState(false);
 
   const handleCopyCode = () => {
     if (!gameState) return;
@@ -76,9 +85,23 @@ export const Lobby: React.FC<LobbyProps> = ({
     const me = gameState.players.find((p) => p.id === gameState.myId);
     const isHost = Boolean(me?.isHost);
     const readyCount = gameState.players.filter((p) => p.connected || p.isBot).length;
+    const effectivePlayers = Math.max(2, Math.min(10, readyCount));
     const canStart = isHost && readyCount >= 2 && readyCount <= 10;
+    const deckMode = gameState.settings.deckMode ?? 'STANDARD';
+    const autoStyle = gameState.settings.autoDeckStyle ?? 'BALANCED';
+    const effectiveDeckCounts = resolveEffectiveDeckCounts(
+      effectivePlayers,
+      gameState.mode,
+      gameState.settings
+    );
+    const deckStats = validateDeckCounts(effectiveDeckCounts, effectivePlayers);
     const bankruptcyCount =
-      gameState.mode === 'HARDCORE' ? 9 : Math.max(1, readyCount - 1);
+      deckMode === 'STANDARD'
+        ? gameState.mode === 'HARDCORE'
+          ? 9
+          : Math.max(1, readyCount - 1)
+        : effectiveDeckCounts.BANKRUPTCY;
+    const autoStyleInfo = AUTO_DECK_STYLES.find((s) => s.id === autoStyle);
 
     return (
       <div className="min-h-screen bg-wallstreet-grid flex flex-col items-center justify-center p-3 sm:p-4">
@@ -264,6 +287,107 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
             </div>
 
+            {/* Deck Customizer & Auto-Scale by Player Count Card */}
+            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/35 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-amber-400" />
+                  ตั้งค่ากองการ์ด
+                  <span className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200">
+                    {deckMode === 'STANDARD'
+                      ? '📦 มาตรฐาน 124 ใบ'
+                      : deckMode === 'AUTO'
+                        ? `⚡ อัตโนมัติ: ${autoStyleInfo?.emoji ?? ''} ${autoStyleInfo?.name ?? 'สมดุล'} (${deckStats.totalCards} ใบ)`
+                        : `🛠️ ปรับเอง (${deckStats.totalCards} ใบ)`}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDeckCustomizer(true)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 text-xs font-extrabold flex items-center gap-1.5 transition-all"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {isHost ? 'ปรับจำนวนการ์ด / โหมดอัตโนมัติ' : 'ดูรายการการ์ดในกอง'}
+                </button>
+              </div>
+
+              {/* Quick 1-Click Mode Switcher for Host */}
+              {isHost && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void onSetSettings({ deckMode: 'STANDARD' })}
+                    className={[
+                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
+                      deckMode === 'STANDARD'
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600',
+                    ].join(' ')}
+                  >
+                    📦 124 ใบเดิม
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onSetSettings({
+                        deckMode: 'AUTO',
+                        autoDeckStyle: autoStyle,
+                      })
+                    }
+                    className={[
+                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
+                      deckMode === 'AUTO'
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600',
+                    ].join(' ')}
+                  >
+                    ⚡ อัตโนมัติ ({effectivePlayers} คน)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDeckCustomizer(true)}
+                    className={[
+                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
+                      deckMode === 'CUSTOM'
+                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600',
+                    ].join(' ')}
+                  >
+                    🛠️ ปรับเองทุกใบ
+                  </button>
+                </div>
+              )}
+
+              {/* Quick 4 Auto Sub-Mode Pills when AUTO is active */}
+              {deckMode === 'AUTO' && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-0.5">
+                  {AUTO_DECK_STYLES.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      disabled={!isHost}
+                      onClick={() =>
+                        void onSetSettings({
+                          deckMode: 'AUTO',
+                          autoDeckStyle: st.id,
+                        })
+                      }
+                      className={[
+                        'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all truncate',
+                        autoStyle === st.id
+                          ? 'bg-amber-400/25 border-amber-300 text-amber-100'
+                          : 'bg-slate-950/60 border-slate-800 text-slate-400',
+                        isHost ? 'hover:border-slate-600' : 'cursor-default',
+                      ].join(' ')}
+                    >
+                      {st.emoji} {st.name.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Quick Avatar Changer */}
             <div className="space-y-2">
               <div className="text-xs font-bold text-slate-300">
@@ -418,8 +542,8 @@ export const Lobby: React.FC<LobbyProps> = ({
                 {readyCount < 2
                   ? 'รอ CEO อย่างน้อย 2 คน (หรือกด + เพิ่มบอท AI เพื่อเล่นได้เลย!)'
                   : busy
-                    ? 'กำลังแจกไพ่ 124 ใบ...'
-                    : `เริ่มเกมเลย! (${readyCount} CEO)`}
+                    ? `กำลังแจกไพ่ ${deckStats.totalCards} ใบ...`
+                    : `เริ่มเกมเลย! (${readyCount} CEO • ${deckStats.totalCards} ใบ)`}
               </button>
             ) : (
               <div className="w-full py-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center text-sm text-slate-400">
@@ -428,6 +552,18 @@ export const Lobby: React.FC<LobbyProps> = ({
             )}
           </div>
         </div>
+
+        {/* Deck Customizer Modal */}
+        {showDeckCustomizer && (
+          <DeckCustomizerModal
+            playerCount={readyCount}
+            gameMode={gameState.mode}
+            settings={gameState.settings}
+            isHost={isHost}
+            onSave={onSetSettings}
+            onClose={() => setShowDeckCustomizer(false)}
+          />
+        )}
       </div>
     );
   }

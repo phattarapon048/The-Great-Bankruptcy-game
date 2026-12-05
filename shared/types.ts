@@ -82,10 +82,19 @@ export interface CardDefinition {
   coinValue?: number;
 }
 
+export type DeckConfigMode = 'STANDARD' | 'AUTO' | 'CUSTOM';
+
+export type AutoDeckStyle = 'BALANCED' | 'TURBO' | 'CHAOS' | 'TYCOON';
+
+export type DeckCardCounts = Record<CardType, number>;
+
 export interface RoomSettings {
   actionWindowSec: 3 | 5 | 8;
   /** 0 = disabled, otherwise 30 / 45 / 60 seconds */
   turnTimeoutSec: 0 | 30 | 45 | 60;
+  deckMode?: DeckConfigMode;
+  autoDeckStyle?: AutoDeckStyle;
+  customDeckCounts?: Partial<DeckCardCounts>;
 }
 
 export interface PlayerStats {
