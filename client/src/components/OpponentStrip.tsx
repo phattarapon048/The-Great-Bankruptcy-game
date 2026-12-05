@@ -1,6 +1,6 @@
 import React from 'react';
-import { Bot, Crown, Shield, Target, UserX, WifiOff, X, Zap } from 'lucide-react';
-import { PublicPlayer } from '../../../shared/types';
+import { AlertTriangle, Bot, Crown, Shield, Target, UserX, WifiOff, X, Zap } from 'lucide-react';
+import { ActionWindowPublicState, PublicPlayer } from '../../../shared/types';
 import { getAvatarById } from '../../../shared/avatars';
 import { useTheme } from '../theme';
 import { CardBack } from './CardBack';
@@ -124,6 +124,7 @@ interface OpponentStripProps {
   currentTurnPlayerId: string | null;
   direction: 1 | -1;
   amIHost: boolean;
+  actionWindow?: ActionWindowPublicState | null;
   targetMode?: DirectTargetMode | null;
   onEliminateDisconnected: (targetId: string) => void;
 }
@@ -131,7 +132,8 @@ interface OpponentStripProps {
 /**
  * Oval Poker Table Seats with unmistakable active-turn spotlight,
  * subtle slow-pulsing character-to-character turn direction arrows,
- * direct click-on-character skill targeting, and escalating Win-Streak fire auras!
+ * live Attack Laser Beam from attacker -> victim, direct click-on-character
+ * skill targeting, and escalating Win-Streak fire auras!
  */
 export const OpponentStrip: React.FC<OpponentStripProps> = ({
   players,
@@ -139,6 +141,7 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
   currentTurnPlayerId,
   direction,
   amIHost,
+  actionWindow,
   targetMode,
   onEliminateDisconnected,
 }) => {
@@ -265,8 +268,131 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
         })
       : [];
 
+  // Live Attack Laser Beam during Action Window (Attacker -> Effective Target!)
+  const activeAttackTargetId =
+    actionWindow &&
+    !actionWindow.isCurrentlyCanceled &&
+    actionWindow.currentEffectiveTargetId
+      ? actionWindow.currentEffectiveTargetId
+      : null;
+
+  const isMeUnderAttack = Boolean(
+    activeAttackTargetId && activeAttackTargetId === myId && !targetMode
+  );
+
+  let attackBeam: {
+    pathD: string;
+    headPoints: string;
+    isMe: boolean;
+  } | null = null;
+
+  if (actionWindow && activeAttackTargetId && !targetMode) {
+    // Source is either the latest MIRROR actor or the original stack[0] attacker
+    let sourceId = actionWindow.stack[0]?.actorId ?? null;
+    for (let i = actionWindow.stack.length - 1; i >= 1; i--) {
+      if (actionWindow.stack[i].kind === 'MIRROR') {
+        sourceId = actionWindow.stack[i].actorId;
+        break;
+      }
+    }
+
+    const getCoord = (pid: string | null): { x: number; y: number } | null => {
+      if (!pid) return null;
+      if (pid === myId) return { x: 500, y: 950 };
+      const found = seats.find((s) => s.player.id === pid);
+      return found ? { x: found.left * 10, y: found.top * 10 } : null;
+    };
+
+    const src = getCoord(sourceId);
+    const dst = getCoord(activeAttackTargetId);
+    if (src && dst && sourceId !== activeAttackTargetId) {
+      const dx = dst.x - src.x;
+      const dy = dst.y - src.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const x1 = src.x + ux * 68;
+      const y1 = src.y + uy * 68;
+      const x2 = dst.x - ux * 78;
+      const y2 = dst.y - uy * 78;
+
+      // Slight energetic curve
+      const mx = (x1 + x2) / 2 - uy * 48;
+      const my = (y1 + y2) / 2 + ux * 48;
+
+      const tdx = x2 - mx;
+      const tdy = y2 - my;
+      const tLen = Math.hypot(tdx, tdy) || 1;
+      const tux = tdx / tLen;
+      const tuy = tdy / tLen;
+      const px = -tuy;
+      const py = tux;
+      const hLen = 28;
+      const hWing = 14;
+
+      attackBeam = {
+        pathD: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+        headPoints: `${x2.toFixed(1)},${y2.toFixed(1)} ${(x2 - tux * hLen + px * hWing).toFixed(1)},${(y2 - tuy * hLen + py * hWing).toFixed(1)} ${(x2 - tux * hLen - px * hWing).toFixed(1)},${(y2 - tuy * hLen - py * hWing).toFixed(1)}`,
+        isMe: activeAttackTargetId === myId,
+      };
+    }
+  }
+
   return (
     <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">
+      {/* Pulsing Crimson Screen Alert When YOU Are the Current Skill Target! */}
+      {isMeUnderAttack && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-30 animate-targeted-me-edge"
+          />
+          <div className="pointer-events-none fixed inset-x-0 bottom-[210px] sm:bottom-[238px] z-40 px-3 flex justify-center">
+            <div className="px-4 py-1.5 rounded-full bg-gradient-to-r from-red-700 via-rose-600 to-red-700 border-2 border-amber-200 text-white text-xs sm:text-sm font-black shadow-[0_0_28px_rgba(239,68,68,0.95)] flex items-center gap-1.5 animate-bounce">
+              <AlertTriangle className="w-4 h-4 text-amber-200 shrink-0" />
+              <span>🚨 คุณกำลังโดนเล็ง! รีบกดขัดหรือสะท้อนกลับ!</span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Glowing Live Attack Laser Beam (Attacker -> Target) */}
+      {attackBeam && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 w-full h-full z-30 overflow-visible"
+          fill="none"
+        >
+          {/* Outer red-orange glow */}
+          <path
+            d={attackBeam.pathD}
+            stroke={attackBeam.isMe ? '#EF4444' : '#FB923C'}
+            strokeOpacity="0.45"
+            strokeWidth="12"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          {/* Animated energy dash stream */}
+          <path
+            d={attackBeam.pathD}
+            stroke={attackBeam.isMe ? '#FEF08A' : '#FDE047'}
+            strokeWidth="4"
+            strokeDasharray="12 10"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+            className="animate-attack-beam"
+          />
+          <polygon
+            points={attackBeam.headPoints}
+            fill={attackBeam.isMe ? '#EF4444' : '#F97316'}
+            stroke="#FEF08A"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
       {/* Subtle Slowly Pulsing Character-to-Character Turn Arrows */}
       {turnArrows.length > 0 && (
         <svg
@@ -330,6 +456,8 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
       {seats.map(({ player: p, left, top }) => {
         const isTurn = p.id === currentTurnPlayerId && p.alive;
         const isTargetable = Boolean(targetMode && p.alive);
+        const isUnderAttack =
+          !targetMode && activeAttackTargetId === p.id && p.alive;
         const isAttackerBounce =
           isTargetable && targetMode?.highlightAttackerId === p.id;
         const av = getAvatarById(p.avatarId);
@@ -365,7 +493,7 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               <div className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.45)_0%,rgba(212,175,55,0.16)_50%,transparent_75%)] blur-sm" />
             )}
 
-            {/* Bouncing Direct-Target Pointer Badge */}
+            {/* Bouncing Direct-Target OR Under-Attack Crosshair Badge */}
             {isTargetable ? (
               <div
                 className={[
@@ -377,6 +505,11 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               >
                 <Target className="w-3 h-3" />
                 {isAttackerBounce ? '↩️ ย้อนศร!' : 'กดเลือกเป้า!'}
+              </div>
+            ) : isUnderAttack ? (
+              <div className="mb-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-orange-500 text-white text-[10px] sm:text-[11px] font-black border border-amber-200 flex items-center gap-1 animate-bounce whitespace-nowrap relative z-40 shadow-[0_0_18px_rgba(239,68,68,0.95)]">
+                <Target className="w-3 h-3" />
+                🎯 โดนเล็ง!
               </div>
             ) : (
               isTurn && (
@@ -393,8 +526,13 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                 {/* Escalating Win-Streak Fire Aura! */}
                 {p.winStreak > 0 && <WinStreakAura winStreak={p.winStreak} />}
 
+                {/* Red Crosshair Target-Lock Ring When Under Attack */}
+                {isUnderAttack && (
+                  <span className="pointer-events-none absolute -inset-2 rounded-full border-[3px] border-dashed border-rose-400 animate-streak-ring-spin shadow-[0_0_24px_rgba(239,68,68,0.95)]" />
+                )}
+
                 {/* Rotating / Pulsing Outer Turn Ring */}
-                {isTurn && !isTargetable && (
+                {isTurn && !isTargetable && !isUnderAttack && (
                   <span className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-amber-300 animate-ping opacity-60" />
                 )}
 
@@ -406,11 +544,13 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                       : 'w-9 h-9 sm:w-14 sm:h-14 text-lg sm:text-2xl',
                     isTargetable
                       ? 'border-white animate-target-beacon'
-                      : isTurn
-                        ? 'border-white ring-4 ring-amber-400/80 animate-gold-halo'
-                        : !p.alive
-                          ? 'border-red-900 grayscale'
-                          : 'border-[#D4AF37]/65',
+                      : isUnderAttack
+                        ? 'border-amber-200 ring-4 ring-rose-500 shadow-[0_0_24px_rgba(239,68,68,0.95)]'
+                        : isTurn
+                          ? 'border-white ring-4 ring-amber-400/80 animate-gold-halo'
+                          : !p.alive
+                            ? 'border-red-900 grayscale'
+                            : 'border-[#D4AF37]/65',
                   ].join(' ')}
                 >
                   {av.emoji}

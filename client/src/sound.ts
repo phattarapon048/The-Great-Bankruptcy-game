@@ -211,7 +211,34 @@ class SoundManager {
   }
 
   /**
-   * Speaks a lively Thai game-announcer line using the browser's Web Speech API.
+   * Picks the softest available Thai female voice (Premwadee, Kanya, Pattara, Google Thai).
+   */
+  public getPreferredThaiFemaleVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return null;
+    }
+    const voices = window.speechSynthesis.getVoices();
+    const thaiVoices = voices.filter((v) =>
+      v.lang.toLowerCase().startsWith('th')
+    );
+    if (thaiVoices.length === 0) return null;
+
+    const femalePriority = ['premwadee', 'kanya', 'pattara', 'achara', 'google', 'female'];
+    for (const kw of femalePriority) {
+      const hit = thaiVoices.find((v) => v.name.toLowerCase().includes(kw));
+      if (hit) return hit;
+    }
+    // Avoid explicitly male voices (e.g. Niwat) if another Thai voice exists
+    const nonMale = thaiVoices.find(
+      (v) =>
+        !v.name.toLowerCase().includes('niwat') &&
+        !v.name.toLowerCase().includes('male')
+    );
+    return nonMale ?? thaiVoices[0];
+  }
+
+  /**
+   * Speaks a soft, gentle female Thai game-announcer line via Web Speech API.
    */
   public speakThai(
     text: string,
@@ -226,13 +253,12 @@ class SoundManager {
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'th-TH';
-      utter.volume = Math.max(0, Math.min(1, this.settings.voiceVolume || 0.9));
-      utter.rate = opts?.rate ?? 1.12;
-      utter.pitch = opts?.pitch ?? 1.04;
+      utter.volume = Math.max(0, Math.min(1, this.settings.voiceVolume || 0.85));
+      // Soft, smooth female Thai pacing & warm gentle tone
+      utter.rate = opts?.rate ?? 0.98;
+      utter.pitch = opts?.pitch ?? 1.12;
 
-      const voices = synth.getVoices();
-      const thaiVoice =
-        voices.find((v) => v.lang.toLowerCase().startsWith('th')) ?? null;
+      const thaiVoice = this.getPreferredThaiFemaleVoice();
       if (thaiVoice) {
         utter.voice = thaiVoice;
       }
@@ -242,52 +268,85 @@ class SoundManager {
     }
   }
 
-  public announceSkill(kind: string, targetName?: string): void {
+  public announceSkill(
+    kind: string,
+    targetName?: string,
+    isMeTarget = false
+  ): void {
     switch (kind) {
       case 'DRAW_TWO':
-        this.speakThai('โจมตี บวกสองครับ!', { rate: 1.16, pitch: 1.08 });
+        this.speakThai(
+          isMeTarget
+            ? 'ระวังนะคะ คุณกำลังโดนโจมตี บวกสองค่ะ'
+            : targetName
+              ? `โจมตีบวกสอง ใส่ ${targetName} ค่ะ`
+              : 'โจมตี บวกสองค่ะ',
+          { rate: 1.0, pitch: 1.14 }
+        );
         break;
       case 'STOP':
-        this.speakThai('ขัดขวาง! ไม่ให้ผ่านครับ!', { rate: 1.18, pitch: 1.12 });
+        this.speakThai('ขัดขวางค่ะ ไม่ให้ผ่านนะคะ', { rate: 1.02, pitch: 1.15 });
         break;
       case 'BM_5_STOP':
-        this.speakThai('ยัดซองสั่งเบรกครับ!', { rate: 1.16, pitch: 1.06 });
+        this.speakThai('ยัดซองสั่งเบรกค่ะ', { rate: 1.0, pitch: 1.12 });
         break;
       case 'MIRROR':
         this.speakThai(
-          targetName ? `สะท้อนกลับ โยนใส่ ${targetName} ครับ!` : 'สะท้อนกลับครับ!',
-          { rate: 1.15, pitch: 1.1 }
+          isMeTarget
+            ? 'ระวังนะคะ สกิลถูกสะท้อนกลับมาหาคุณค่ะ'
+            : targetName
+              ? `สะท้อนกลับ โยนใส่ ${targetName} ค่ะ`
+              : 'สะท้อนกลับค่ะ',
+          { rate: 1.0, pitch: 1.14 }
         );
         break;
       case 'STEAL':
-        this.speakThai('สุ่มขโมยการ์ดครับ!', { rate: 1.14 });
+        this.speakThai(
+          isMeTarget
+            ? 'ระวังนะคะ มีคนจะสุ่มขโมยการ์ดคุณค่ะ'
+            : targetName
+              ? `สุ่มขโมยการ์ดจาก ${targetName} ค่ะ`
+              : 'สุ่มขโมยการ์ดค่ะ'
+        );
         break;
       case 'BM_4_STEAL':
-        this.speakThai('จ้างนักสืบแอบฉกการ์ดครับ!', { rate: 1.14 });
+        this.speakThai(
+          isMeTarget
+            ? 'ระวังนะคะ มีคนจ้างนักสืบมาแอบฉกการ์ดคุณค่ะ'
+            : targetName
+              ? `จ้างนักสืบแอบฉกการ์ดจาก ${targetName} ค่ะ`
+              : 'จ้างนักสืบแอบฉกการ์ดค่ะ'
+        );
         break;
       case 'FAVOR':
-        this.speakThai('ขอการ์ดหนึ่งใบครับ', { rate: 1.1 });
+        this.speakThai(
+          isMeTarget
+            ? 'มีคนขอการ์ดจากคุณหนึ่งใบค่ะ'
+            : targetName
+              ? `ขอการ์ดหนึ่งใบจาก ${targetName} ค่ะ`
+              : 'ขอการ์ดหนึ่งใบค่ะ'
+        );
         break;
       case 'SKIP':
-        this.speakThai('ข้ามเทิร์นครับ', { rate: 1.15 });
+        this.speakThai('ข้ามเทิร์นค่ะ');
         break;
       case 'REVERSE':
-        this.speakThai('ย้อนกลับทิศทางครับ!', { rate: 1.15, pitch: 1.06 });
+        this.speakThai('ย้อนกลับทิศทางค่ะ');
         break;
       case 'SHUFFLE':
-        this.speakThai('สับกองใหม่ครับ', { rate: 1.14 });
+        this.speakThai('สับกองใหม่ค่ะ');
         break;
       case 'SEE_FUTURE':
-        this.speakThai('แอบดูโผสามใบบนครับ', { rate: 1.1 });
+        this.speakThai('แอบดูโผสามใบบนค่ะ');
         break;
       case 'DISCARD_ALL':
-        this.speakThai('ล้างบางทั้งโต๊ะครับ!', { rate: 1.16, pitch: 1.08 });
+        this.speakThai('ล้างบางทั้งโต๊ะเลยค่ะ', { rate: 1.0, pitch: 1.14 });
         break;
       case 'MIMIC':
-        this.speakThai('ก๊อปปี้สกิลครับ!', { rate: 1.14 });
+        this.speakThai('ก๊อปปี้สกิลค่ะ');
         break;
       case 'BOTTOM_DRAW':
-        this.speakThai('แอบจั่วใต้กองครับ', { rate: 1.12 });
+        this.speakThai('แอบจั่วใต้กองค่ะ');
         break;
       default:
         break;

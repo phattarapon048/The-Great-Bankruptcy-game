@@ -230,7 +230,7 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    sound.speakThai('ยินดีต้อนรับสู่ห้องประชุมเจ้าสัวครับ!', {
+                    sound.speakThai('ยินดีต้อนรับสู่ห้องประชุมเจ้าสัวค่ะ ขอให้โชคดีนะคะ', {
                       force: true,
                     })
                   }

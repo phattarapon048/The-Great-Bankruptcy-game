@@ -130,12 +130,10 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'th-TH';
-      utter.rate = 1.08;
-      utter.pitch = 1.03;
-      utter.volume = Math.max(0.5, sound.getSettings().voiceVolume || 0.9);
-      const thaiVoice =
-        synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('th')) ??
-        null;
+      utter.rate = 0.96;
+      utter.pitch = 1.12;
+      utter.volume = Math.max(0.5, sound.getSettings().voiceVolume || 0.85);
+      const thaiVoice = sound.getPreferredThaiFemaleVoice();
       if (thaiVoice) utter.voice = thaiVoice;
       utter.onend = () => {
         if (!cancelledRef.current) setSpeakingId(null);
@@ -209,10 +207,8 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
     }
 
     const synth = window.speechSynthesis;
-    const thaiVoice =
-      synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('th')) ??
-      null;
-    const vol = Math.max(0.5, sound.getSettings().voiceVolume || 0.9);
+    const thaiVoice = sound.getPreferredThaiFemaleVoice();
+    const vol = Math.max(0.5, sound.getSettings().voiceVolume || 0.85);
 
     const playAt = (idx: number) => {
       if (cancelledRef.current || idx >= queue.length) {
@@ -227,8 +223,8 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
 
       const utter = new SpeechSynthesisUtterance(item.text);
       utter.lang = 'th-TH';
-      utter.rate = 1.08;
-      utter.pitch = 1.03;
+      utter.rate = 0.96;
+      utter.pitch = 1.12;
       utter.volume = vol;
       if (thaiVoice) utter.voice = thaiVoice;
       utter.onend = () => {

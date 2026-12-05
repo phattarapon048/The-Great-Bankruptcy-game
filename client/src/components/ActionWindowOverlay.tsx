@@ -1,7 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Sparkles, Timer, Zap } from 'lucide-react';
-import { ActionWindowPublicState, Card } from '../../../shared/types';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Sparkles,
+  Timer,
+  Zap,
+} from 'lucide-react';
+import {
+  ActionWindowPublicState,
+  Card,
+  PublicPlayer,
+} from '../../../shared/types';
 import { findExactCoinSubset } from '../../../shared/coins';
+import { getAvatarById } from '../../../shared/avatars';
 import { sound } from '../sound';
 
 interface ActionWindowOverlayProps {
@@ -10,13 +21,14 @@ interface ActionWindowOverlayProps {
   myId: string;
   myAlive: boolean;
   myHand: Card[];
+  players: PublicPlayer[];
   onPass: () => Promise<void>;
 }
 
 /**
- * Sleek, non-blocking Action Window Status Strip!
- * Playable interrupt cards pop up & blink directly in the player's hand,
- * and Mirror targets are picked directly by clicking characters on the table.
+ * Sleek, non-blocking Action Window Status Strip with instant visual
+ * Attacker Avatar -> Target Avatar matchup badge so you know in 0.1s
+ * whether YOU or someone else is being targeted!
  */
 export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
   actionWindow,
@@ -24,6 +36,7 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
   myId,
   myAlive,
   myHand,
+  players,
   onPass,
 }) => {
   const [remainingMs, setRemainingMs] = useState<number>(actionWindow.durationMs);
@@ -51,6 +64,17 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
   const topItem = actionWindow.stack[actionWindow.stack.length - 1];
   const isTopActor = topItem.actorId === myId;
   const hasPassed = actionWindow.passedPlayerIds.includes(myId);
+
+  const actorPlayer = players.find((p) => p.id === topItem.actorId);
+  const targetPlayer = actionWindow.currentEffectiveTargetId
+    ? players.find((p) => p.id === actionWindow.currentEffectiveTargetId)
+    : undefined;
+  const actorAv = actorPlayer ? getAvatarById(actorPlayer.avatarId) : null;
+  const targetAv = targetPlayer ? getAvatarById(targetPlayer.avatarId) : null;
+
+  const isMeTarget =
+    !actionWindow.isCurrentlyCanceled &&
+    actionWindow.currentEffectiveTargetId === myId;
 
   const hasStop = useMemo(
     () => myHand.some((c) => c.type === 'STOP'),
@@ -85,17 +109,19 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
     <div className="fixed inset-x-0 top-[52px] sm:top-14 z-40 px-3 flex justify-center pointer-events-none">
       <div
         className={[
-          'pointer-events-auto w-full max-w-xl bg-[#0D1322]/92 backdrop-blur-md border rounded-2xl shadow-2xl overflow-hidden animate-slide-up transition-colors',
-          canAnyInterrupt
-            ? 'border-amber-300 shadow-amber-500/30'
-            : 'border-slate-600/80 shadow-black/50',
+          'pointer-events-auto w-full max-w-xl bg-[#0D1322]/94 backdrop-blur-md border-2 rounded-2xl shadow-2xl overflow-hidden animate-slide-up transition-colors',
+          isMeTarget
+            ? 'border-rose-400 shadow-[0_0_28px_rgba(239,68,68,0.55)]'
+            : canAnyInterrupt
+              ? 'border-amber-300 shadow-amber-500/30'
+              : 'border-slate-600/80 shadow-black/50',
         ].join(' ')}
       >
         <div className="h-1.5 w-full bg-slate-900 overflow-hidden">
           <div
             className={[
               'h-full transition-[width] duration-75',
-              pct < 30
+              isMeTarget || pct < 30
                 ? 'bg-gradient-to-r from-red-500 to-rose-400'
                 : 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300',
             ].join(' ')}
@@ -105,16 +131,39 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
 
         <div className="px-3 py-2 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span
-              className={[
-                'w-7 h-7 rounded-xl border flex items-center justify-center shrink-0',
-                canAnyInterrupt
-                  ? 'bg-amber-500/25 border-amber-300 text-amber-200 animate-pulse'
-                  : 'bg-slate-800/80 border-slate-600 text-slate-300',
-              ].join(' ')}
-            >
-              <Zap className="w-4 h-4" />
-            </span>
+            {/* Visual Attacker Avatar -> Target Avatar Matchup */}
+            {actorAv && targetAv && !actionWindow.isCurrentlyCanceled ? (
+              <div className="flex items-center gap-1 shrink-0 px-1.5 py-1 rounded-xl bg-black/45 border border-white/15">
+                <span
+                  className={`w-6 h-6 rounded-full bg-gradient-to-br ${actorAv.gradient} flex items-center justify-center text-xs border border-white/60`}
+                  title={actorPlayer?.name}
+                >
+                  {actorAv.emoji}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                <span
+                  className={`w-6 h-6 rounded-full bg-gradient-to-br ${targetAv.gradient} flex items-center justify-center text-xs border-2 ${
+                    isMeTarget
+                      ? 'border-rose-400 ring-2 ring-rose-500/70 animate-pulse'
+                      : 'border-amber-300'
+                  }`}
+                  title={targetPlayer?.name}
+                >
+                  {targetAv.emoji}
+                </span>
+              </div>
+            ) : (
+              <span
+                className={[
+                  'w-7 h-7 rounded-xl border flex items-center justify-center shrink-0',
+                  canAnyInterrupt
+                    ? 'bg-amber-500/25 border-amber-300 text-amber-200 animate-pulse'
+                    : 'bg-slate-800/80 border-slate-600 text-slate-300',
+                ].join(' ')}
+              >
+                <Zap className="w-4 h-4" />
+              </span>
+            )}
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -133,9 +182,13 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
                   <span className="text-rose-300 font-bold">
                     🚫 กำลังจะถูกยกเลิก!
                   </span>
+                ) : isMeTarget ? (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-black animate-pulse">
+                    🎯 คุณกำลังโดน!
+                  </span>
                 ) : actionWindow.currentEffectiveTargetName ? (
-                  <span className="text-emerald-300 font-semibold">
-                    เป้า: {actionWindow.currentEffectiveTargetName}
+                  <span className="text-orange-300 font-bold">
+                    🎯 เป้าหมาย: {actionWindow.currentEffectiveTargetName}
                   </span>
                 ) : (
                   <span className="text-emerald-300 font-semibold">
@@ -146,7 +199,7 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
                 {canAnyInterrupt && (
                   <span className="inline-flex items-center gap-1 text-amber-300 font-extrabold animate-pulse">
                     <Sparkles className="w-3 h-3" />
-                    แตะการ์ดที่กระพริบในมือเพื่อแทรก!
+                    แตะการ์ดกระพริบในมือ!
                   </span>
                 )}
               </div>

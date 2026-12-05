@@ -167,13 +167,23 @@ export const GameTable: React.FC<GameTableProps> = ({
       }
 
       if (fxKind) {
-        sound.announceSkill(fxKind, top.newTargetName ?? top.targetName);
+        const effTargetId =
+          top.newTargetId ??
+          top.targetId ??
+          state.actionWindow?.currentEffectiveTargetId ??
+          null;
+        const effTargetName =
+          top.newTargetName ??
+          top.targetName ??
+          state.actionWindow?.currentEffectiveTargetName ??
+          undefined;
+        sound.announceSkill(fxKind, effTargetName, effTargetId === state.myId);
         if (skillFxTimerRef.current) clearTimeout(skillFxTimerRef.current);
         setActiveSkillEffect({
           key: `${top.id}_${Date.now()}`,
           kind: fxKind,
           actorName: top.actorName,
-          targetName: top.newTargetName ?? top.targetName,
+          targetName: effTargetName,
         });
         skillFxTimerRef.current = setTimeout(() => {
           setActiveSkillEffect(null);
@@ -200,7 +210,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     if (defuseKey && defuseKey !== prevDefuseIdRef.current) {
       prevDefuseIdRef.current = defuseKey;
       sound.playBankruptcyAlarm();
-      sound.speakThai('ระวัง! จั่วโดนล้มละลายครับ!', { rate: 1.15, pitch: 1.1 });
+      sound.speakThai('ระวังนะคะ จั่วโดนล้มละลายค่ะ', { rate: 1.0, pitch: 1.15 });
       setShaking(true);
       setTimeout(() => setShaking(false), 550);
     }
@@ -214,7 +224,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     setVisibleBannerId(state.lastBanner.id);
     if (state.lastBanner.survived) {
       sound.playDefuseSuccess();
-      sound.speakThai('รอดตายหวุดหวิดครับ!', { rate: 1.12, pitch: 1.08 });
+      sound.speakThai('รอดตายหวุดหวิดเลยค่ะ', { rate: 0.98, pitch: 1.14 });
       if (tearFxTimerRef.current) clearTimeout(tearFxTimerRef.current);
       setTornDefenseEffect({
         key: `${state.lastBanner.id}_${Date.now()}`,
@@ -231,8 +241,8 @@ export const GameTable: React.FC<GameTableProps> = ({
     } else {
       sound.playBankruptcyAlarm();
       sound.speakThai(
-        `ซีอีโอ ${state.lastBanner.playerName} ล้มละลาย ตกรอบครับ!`,
-        { rate: 1.08, pitch: 0.96 }
+        `ซีอีโอ ${state.lastBanner.playerName} ล้มละลาย ตกรอบค่ะ`,
+        { rate: 0.96, pitch: 1.08 }
       );
       setShaking(true);
       setTimeout(() => setShaking(false), 550);
@@ -244,7 +254,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   // Announce when it becomes your turn!
   useEffect(() => {
     if (isMyTurn && !prevIsMyTurnRef.current && state.turnSubPhase === 'ACTION') {
-      sound.speakThai('ตาของคุณแล้วครับ', { rate: 1.14 });
+      sound.speakThai('ตาของคุณแล้วค่ะ', { rate: 0.98, pitch: 1.14 });
     }
     prevIsMyTurnRef.current = isMyTurn;
   }, [isMyTurn, state.turnSubPhase]);
@@ -488,13 +498,14 @@ export const GameTable: React.FC<GameTableProps> = ({
             </div>
           )}
 
-          {/* Opponents Seated Around the Oval Table Perimeter + Player-to-Player Turn Arrows + Direct Targeting */}
+          {/* Opponents Seated Around the Oval Table Perimeter + Player-to-Player Turn Arrows + Live Attack Beam + Direct Targeting */}
           <OpponentStrip
             players={state.players}
             myId={state.myId}
             currentTurnPlayerId={state.currentTurnPlayerId}
             direction={state.direction}
             amIHost={Boolean(me?.isHost)}
+            actionWindow={state.actionWindow}
             targetMode={directTargetMode}
             onEliminateDisconnected={onEliminateDisconnected}
           />
@@ -586,6 +597,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           myId={state.myId}
           myAlive={Boolean(me?.alive)}
           myHand={state.myHand}
+          players={state.players}
           onPass={onPassWindow}
         />
       )}
