@@ -168,3 +168,106 @@
 .animate-float-reaction {
   animation: float-reaction 3.2s ease-out forwards;
 }
+
+/* Directional Card-Play Flying Slam Animations */
+@keyframes card-fly-bottom {
+  0% {
+    opacity: 0.4;
+    transform: translate3d(0, 155px, 0) scale(1.16) rotate(-10deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -10px, 0) scale(1.06) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(2deg);
+  }
+}
+
+@keyframes card-fly-top {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(0, -135px, 0) scale(0.72) rotate(-14deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, 8px, 0) scale(1.05) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(2deg);
+  }
+}
+
+@keyframes card-fly-left {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(-175px, -35px, 0) scale(0.75) rotate(-20deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(8px, 4px, 0) scale(1.05) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(2deg);
+  }
+}
+
+@keyframes card-fly-right {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(175px, -35px, 0) scale(0.75) rotate(20deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(-8px, 4px, 0) scale(1.05) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(2deg);
+  }
+}
+
+@keyframes card-slam-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes deck-draw-snap {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-10px) scale(1.04) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-fly-bottom {
+  animation: card-fly-bottom 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-card-fly-top {
+  animation: card-fly-top 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-card-fly-left {
+  animation: card-fly-left 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-card-fly-right {
+  animation: card-fly-right 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-card-slam-ring {
+  animation: card-slam-ring 0.55s ease-out forwards;
+}
+.animate-deck-draw-snap {
+  animation: deck-draw-snap 0.32s ease-out;
+}

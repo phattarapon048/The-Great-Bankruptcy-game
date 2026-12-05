@@ -1,5 +1,14 @@
 import React, { useMemo } from 'react';
-import { Briefcase, Coins, Layers, Shield } from 'lucide-react';
+import {
+  AlertTriangle,
+  Briefcase,
+  Coins,
+  Layers,
+  Play,
+  Shield,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { Card, ClientGameState } from '../../../shared/types';
 import {
   BLOCKED_BY_DRAW_DEBT,
@@ -8,13 +17,17 @@ import {
   isCoinCard,
   isSkillCard,
 } from '../../../shared/cards';
+import { getAvatarById } from '../../../shared/avatars';
 import { CardView } from './CardView';
 
 interface PlayerHandProps {
   state: ClientGameState;
   isMyTurn: boolean;
   canDrawNow: boolean;
-  onInspectCard: (card: Card) => void;
+  selectedCardId: string | null;
+  onTapCard: (card: Card) => void;
+  onConfirmPlaySelected: (card: Card) => void;
+  onClearSelection: () => void;
   onDraw: () => void;
   onOpenBlackMarket: () => void;
 }
@@ -33,7 +46,7 @@ export function getCardPlayability(
     return {
       canPlay: false,
       disabledReason:
-        'การ์ดเหรียญทุนใช้สำหรับจ่ายซื้อดีลใน "กระเป๋าตลาดมืด" (กดปุ่ม ตลาดมืด ด้านล่าง)',
+        'เหรียญทุนใช้สำหรับจ่ายซื้อดีลใน "กระเป๋าตลาดมืด" (กดปุ่ม ตลาดมืด)',
     };
   }
 
@@ -41,7 +54,7 @@ export function getCardPlayability(
     return {
       canPlay: false,
       disabledReason:
-        'การ์ด "กองทุน" จะถูกเปิดให้ใช้โดยอัตโนมัติทันทีที่คุณจั่วโดน "ล้มละลาย"',
+        'การ์ด "กองทุน" จะเปิดให้ใช้โดยอัตโนมัติทันทีที่คุณจั่วโดน "ล้มละลาย"',
     };
   }
 
@@ -75,8 +88,8 @@ export function getCardPlayability(
     const prev = state.lastPlayedSkill?.effectiveType ?? null;
     if (!prev || prev === 'STOP' || prev === 'MIRROR') {
       extraHint = prev
-        ? `สกิลล่าสุดคือ "${CARD_DEFINITIONS[prev].name}" — หากลงตอนนี้จะเป็นการทิ้งการ์ดฟรี (ไม่มีผล)`
-        : 'ยังไม่มีสกิลที่ถูกเล่นก่อนหน้า — หากลงตอนนี้จะเป็นการทิ้งการ์ดฟรี (ไม่มีผล)';
+        ? `สกิลล่าสุดคือ "${CARD_DEFINITIONS[prev].name}" — ลงตอนนี้จะเป็นการทิ้งการ์ดฟรี`
+        : 'ยังไม่มีสกิลก่อนหน้า — ลงตอนนี้จะเป็นการทิ้งการ์ดฟรี';
       return { canPlay: true, extraHint };
     }
     effectiveType = prev;
@@ -87,7 +100,7 @@ export function getCardPlayability(
     const prevCard = state.lastPlayedSkill?.cardType ?? null;
     extraHint = prevCard
       ? `จะสั่งให้ CEO ทุกคน (รวมตัวเอง) ทิ้ง "${CARD_DEFINITIONS[prevCard].name}" ทั้งหมดในมือ!`
-      : 'ยังไม่มีสกิลก่อนหน้า (หากลงตอนนี้จะไม่เกิดผลใดๆ)';
+      : 'ยังไม่มีสกิลก่อนหน้า (ลงตอนนี้จะไม่เกิดผลใดๆ)';
   }
 
   if (state.pendingDraws > 0 && BLOCKED_BY_DRAW_DEBT.has(effectiveType)) {
@@ -102,17 +115,23 @@ export function getCardPlayability(
 }
 
 /**
- * Mahogany & Brass Bottom Rail Player Hand Tray with Gentle Curved Card Fan.
+ * Mahogany Bottom Rail Player Hand Tray:
+ * Tap 1 -> Card pops up out of hand & reveals non-blocking preview strip.
+ * Tap 2 on the SAME popped-up card -> Immediately plays the card!
  */
 export const PlayerHand: React.FC<PlayerHandProps> = ({
   state,
   isMyTurn,
   canDrawNow,
-  onInspectCard,
+  selectedCardId,
+  onTapCard,
+  onConfirmPlaySelected,
+  onClearSelection,
   onDraw,
   onOpenBlackMarket,
 }) => {
   const me = state.players.find((p) => p.id === state.myId);
+  const myAvatar = getAvatarById(me?.avatarId);
 
   const totalCoins = useMemo(
     () => state.myHand.reduce((acc, c) => acc + getCoinValue(c), 0),
@@ -136,26 +155,122 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     });
   }, [state.myHand]);
 
+  const selectedCard = useMemo(
+    () => state.myHand.find((c) => c.id === selectedCardId) ?? null,
+    [state.myHand, selectedCardId]
+  );
+  const selectedPlayability = selectedCard
+    ? getCardPlayability(selectedCard, state, isMyTurn)
+    : null;
+
   return (
-    <div className="w-full bg-mahogany-rail border-t-2 border-[#D4AF37] pb-3 pt-2.5 px-3 shadow-[0_-14px_34px_rgba(0,0,0,0.7)] relative z-20">
+    <div className="w-full bg-mahogany-rail border-t-2 border-[#D4AF37] pb-2.5 pt-2 px-3 shadow-[0_-14px_34px_rgba(0,0,0,0.75)] relative z-30">
       {/* Subtle inner brass pinstripe */}
       <div className="pointer-events-none absolute inset-x-0 top-[2px] h-[1px] bg-[#FFF0B3]/35" />
 
-      {/* Quick Action Bar */}
-      <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 mb-2">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
-          <span className="text-xs font-bold text-[#F6EFE2] flex items-center gap-1">
+      {/* Non-blocking Floating Card Detail Strip when a card is popped up */}
+      {selectedCard && selectedPlayability && (
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-[calc(100%-20px)] max-w-xl z-40 animate-slide-up">
+          <div className="bg-[#1A0D07]/95 backdrop-blur-md border-2 border-[#D4AF37] rounded-2xl px-3.5 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.8)] flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-extrabold text-xs sm:text-sm text-[#FFF0B3]">
+                  {selectedCard.name}
+                </span>
+                {selectedPlayability.canPlay && (
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] inline-flex items-center gap-1 animate-pulse">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    แตะการ์ดเดิมอีกครั้งเพื่อลง!
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[#F6EFE2]/90 leading-snug mt-0.5">
+                {selectedCard.description}
+              </p>
+              {selectedPlayability.extraHint && (
+                <p className="text-[10.5px] text-fuchsia-300 font-semibold mt-0.5">
+                  💡 {selectedPlayability.extraHint}
+                </p>
+              )}
+              {!selectedPlayability.canPlay && selectedPlayability.disabledReason && (
+                <p className="text-[10.5px] text-rose-300 font-semibold mt-0.5 flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>{selectedPlayability.disabledReason}</span>
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {selectedPlayability.canPlay && (
+                <button
+                  type="button"
+                  onClick={() => onConfirmPlaySelected(selectedCard)}
+                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] hover:brightness-110 text-[#1A110B] font-extrabold text-xs flex items-center gap-1 shadow-md"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  ลงเลย
+                </button>
+              )}
+              {isCoinCard(selectedCard.type) && me?.alive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearSelection();
+                    onOpenBlackMarket();
+                  }}
+                  className="px-2.5 py-2 rounded-xl bg-[#4B141D] hover:bg-[#611B26] border border-[#D4AF37]/70 text-[#FFF0B3] font-bold text-xs flex items-center gap-1"
+                >
+                  <Briefcase className="w-3.5 h-3.5 text-[#F5D76E]" />
+                  ตลาดมืด
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClearSelection}
+                className="p-1.5 rounded-lg bg-[#2C150B] hover:bg-[#3F1F10] text-[#E8D5A8]"
+                title="ยกเลิกการเลือก"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Player Seat Info & Quick Action Bar */}
+      <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 mb-1.5">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          {/* Your Seat Avatar Pill */}
+          <div className="flex items-center gap-1.5">
+            <span
+              className={[
+                `w-7 h-7 rounded-full bg-gradient-to-br ${myAvatar.gradient} flex items-center justify-center text-sm border`,
+                isMyTurn
+                  ? 'border-[#FFF0B3] animate-gold-halo'
+                  : 'border-[#D4AF37]/70',
+              ].join(' ')}
+            >
+              {myAvatar.emoji}
+            </span>
+            <span className="text-xs font-bold text-[#F6EFE2] hidden sm:inline truncate max-w-[110px]">
+              {me?.name ?? 'คุณ'}
+            </span>
+          </div>
+
+          <span className="text-xs font-bold text-[#E8D5A8] flex items-center gap-1">
             <Layers className="w-3.5 h-3.5 text-[#F5D76E]" />
-            มือคุณ ({state.myHand.length})
+            {state.myHand.length} ใบ
           </span>
-          <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#1C0E06] border border-[#D4AF37]/70 text-[#F5D76E] shadow-inner">
+
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2 py-0.5 rounded-full bg-[#1C0E06] border border-[#D4AF37]/70 text-[#F5D76E] shadow-inner">
             <Coins className="w-3 h-3" />
             {totalCoins} ฿
           </span>
+
           {me?.hasTycoonShield && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] shadow">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] shadow">
               <Shield className="w-3 h-3 fill-current" />
-              โล่เจ้าสัว
+              โล่ 10฿
             </span>
           )}
         </div>
@@ -165,7 +280,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
             type="button"
             disabled={!me?.alive}
             onClick={onOpenBlackMarket}
-            className="px-3 py-2 rounded-xl bg-gradient-to-b from-[#4B141D] to-[#26080E] hover:brightness-125 disabled:opacity-40 text-[#FFF0B3] font-bold text-xs flex items-center gap-1.5 border border-[#D4AF37]/80 shadow-lg"
+            className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#4B141D] to-[#26080E] hover:brightness-125 disabled:opacity-40 text-[#FFF0B3] font-bold text-xs flex items-center gap-1.5 border border-[#D4AF37]/80 shadow-lg"
           >
             <Briefcase className="w-3.5 h-3.5 text-[#F5D76E]" />
             ตลาดมืด
@@ -176,7 +291,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
             disabled={!canDrawNow}
             onClick={onDraw}
             className={[
-              'px-3.5 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all border',
+              'px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all border',
               canDrawNow
                 ? state.pendingDraws > 0
                   ? 'bg-gradient-to-r from-red-600 to-orange-600 hover:brightness-110 text-white border-[#F5D76E] shadow-lg shadow-red-900/50 animate-pulse-urgent'
@@ -186,25 +301,26 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           >
             <Layers className="w-3.5 h-3.5" />
             {state.pendingDraws > 0
-              ? `จั่วใช้หนี้ (${state.pendingDraws})`
-              : 'จั่วการ์ดจบเทิร์น'}
+              ? `จั่วหนี้ (${state.pendingDraws})`
+              : 'จั่วจบเทิร์น'}
           </button>
         </div>
       </div>
 
-      {/* Curved Fan / Scrollable Hand Tray */}
+      {/* Curved Fan / Scrollable Hand Tray with Tactile Pop-Up & Double-Tap Play */}
       <div className="max-w-6xl mx-auto">
         {!me?.alive ? (
-          <div className="py-6 text-center text-sm text-red-200 font-bold bg-[#1D0808]/80 border border-red-800/70 rounded-2xl">
+          <div className="py-5 text-center text-sm text-red-200 font-bold bg-[#1D0808]/80 border border-red-800/70 rounded-2xl">
             💀 บริษัทของคุณถูกประทับตราล้มละลายแล้ว — นั่งจิบวิสกี้ชมการหักหลังของ CEO ที่เหลือ!
           </div>
         ) : sortedHand.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#E8D5A8]/60 bg-[#1B0D07]/70 border border-[#D4AF37]/25 rounded-2xl">
-            ไม่มีการ์ดเหลือในมือ — กดปุ่ม "จั่วการ์ดจบเทิร์น" ด้านบน
+          <div className="py-5 text-center text-xs text-[#E8D5A8]/60 bg-[#1B0D07]/70 border border-[#D4AF37]/25 rounded-2xl">
+            ไม่มีการ์ดเหลือในมือ — กดปุ่ม "จั่วจบเทิร์น" ด้านบน
           </div>
         ) : (
-          <div className="flex items-end sm:justify-center gap-2 sm:gap-1.5 overflow-x-auto custom-scroll pt-5 pb-2 px-2">
+          <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1 overflow-x-auto custom-scroll pt-8 pb-1.5 px-2">
             {sortedHand.map((card, idx) => {
+              const isSelected = selectedCardId === card.id;
               const playability = getCardPlayability(card, state, isMyTurn);
               const isDebtBlocked =
                 state.pendingDraws > 0 &&
@@ -214,11 +330,15 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                   card.type === 'REVERSE' ||
                   card.type === 'BOTTOM_DRAW');
 
-              // Subtle fan curvature (gentle tilt & arc) while staying crisp & easy to tap
               const mid = (sortedHand.length - 1) / 2;
               const offset = idx - mid;
-              const angle = sortedHand.length <= 1 ? 0 : Math.max(-7, Math.min(7, offset * 1.9));
-              const liftY = Math.min(10, Math.abs(offset) * 1.6);
+              const angle =
+                isSelected || sortedHand.length <= 1
+                  ? 0
+                  : Math.max(-7, Math.min(7, offset * 1.8));
+              const liftY = isSelected
+                ? -24
+                : Math.min(9, Math.abs(offset) * 1.5);
 
               return (
                 <div
@@ -226,15 +346,30 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                   style={{
                     transform: `translateY(${liftY}px) rotate(${angle}deg)`,
                   }}
-                  className="shrink-0 transition-transform duration-200 hover:z-30 hover:!rotate-0 hover:!-translate-y-3"
+                  className={[
+                    'shrink-0 transition-transform duration-200 relative',
+                    isSelected
+                      ? 'z-30 scale-105'
+                      : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
+                  ].join(' ')}
                 >
+                  {/* Floating "แตะซ้ำเพื่อลง" micro-badge directly on top of popped-up playable card */}
+                  {isSelected && playability.canPlay && (
+                    <div className="pointer-events-none absolute -top-6 inset-x-0 flex justify-center z-40">
+                      <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] text-[9.5px] font-black shadow-lg border border-[#FFF0B3] whitespace-nowrap">
+                        แตะซ้ำเพื่อลง!
+                      </span>
+                    </div>
+                  )}
+
                   <CardView
                     card={card}
                     size="md"
+                    selected={isSelected}
                     disabled={isDebtBlocked}
                     disabledReason={playability.disabledReason}
                     playableHighlight={playability.canPlay}
-                    onClick={() => onInspectCard(card)}
+                    onClick={() => onTapCard(card)}
                   />
                 </div>
               );

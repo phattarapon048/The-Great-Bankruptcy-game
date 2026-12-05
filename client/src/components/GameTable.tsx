@@ -32,7 +32,6 @@ import { SeeFutureModal } from './modals/SeeFutureModal';
 import { FavorGiveModal } from './modals/FavorGiveModal';
 import { DefuseModal } from './modals/DefuseModal';
 import { ReinsertModal } from './modals/ReinsertModal';
-import { CardInspectModal } from './modals/CardInspectModal';
 
 interface GameTableProps {
   state: ClientGameState;
@@ -75,7 +74,8 @@ export const GameTable: React.FC<GameTableProps> = ({
   onLeaveRoom,
   onOpenRulebook,
 }) => {
-  const [inspectedCard, setInspectedCard] = useState<Card | null>(null);
+  // Pop-up & Double-Tap-to-Play selection state (replaces blocking confirm modal!)
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [pendingTargetCard, setPendingTargetCard] = useState<{
     card: Card;
     effectiveSkill: SkillCardType;
@@ -89,7 +89,6 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [shaking, setShaking] = useState(false);
   const [muted, setMuted] = useState<boolean>(sound.isMuted());
 
-  const prevStackLenRef = useRef<number>(0);
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
   const prevDefuseIdRef = useRef<string | null>(null);
@@ -126,7 +125,6 @@ export const GameTable: React.FC<GameTableProps> = ({
     if (stack.length === 0) {
       prevTopStackIdRef.current = null;
     }
-    prevStackLenRef.current = stack.length;
   }, [state.actionWindow]);
 
   useEffect(() => {
@@ -165,11 +163,12 @@ export const GameTable: React.FC<GameTableProps> = ({
     return () => clearTimeout(t);
   }, [state.lastBanner?.id]);
 
+  // Clear selection if selected card leaves hand or phase changes away from ACTION
   useEffect(() => {
-    if (inspectedCard && !state.myHand.some((c) => c.id === inspectedCard.id)) {
-      setInspectedCard(null);
+    if (selectedCardId && !state.myHand.some((c) => c.id === selectedCardId)) {
+      setSelectedCardId(null);
     }
-  }, [state.myHand, inspectedCard]);
+  }, [state.myHand, selectedCardId]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -177,10 +176,8 @@ export const GameTable: React.FC<GameTableProps> = ({
     setMuted(next);
   };
 
-  const handlePlayInspected = async () => {
-    if (!inspectedCard) return;
-    const card = inspectedCard;
-    setInspectedCard(null);
+  const executePlayCard = async (card: Card) => {
+    setSelectedCardId(null);
 
     let effective: SkillCardType | null = null;
     if (card.type === 'MIMIC') {
@@ -197,9 +194,20 @@ export const GameTable: React.FC<GameTableProps> = ({
     await onPlayCard(card.id);
   };
 
-  const inspectPlayability = inspectedCard
-    ? getCardPlayability(inspectedCard, state, isMyTurn)
-    : null;
+  // Tactile Tap 1 = Pop-up Card | Tap 2 on SAME Card = Play immediately!
+  const handleTapHandCard = (card: Card) => {
+    if (selectedCardId === card.id) {
+      const playability = getCardPlayability(card, state, isMyTurn);
+      if (playability.canPlay) {
+        void executePlayCard(card);
+      } else {
+        setSelectedCardId(null);
+      }
+      return;
+    }
+    sound.playTick(false);
+    setSelectedCardId(card.id);
+  };
 
   return (
     <div
@@ -289,36 +297,39 @@ export const GameTable: React.FC<GameTableProps> = ({
         </div>
       </header>
 
-      {/* VIP Poker Tabletop Framed Inside Mahogany Rail with Gold Metallic Trim */}
+      {/* Oval VIP Poker Table Arena with Opponents Physically Seated Around Rim */}
       <div className="flex-1 min-h-0 p-1.5 sm:p-3 flex flex-col">
-        <div className="flex-1 min-h-0 rounded-[26px] sm:rounded-[40px] bg-poker-felt border-2 border-[#D4AF37] shadow-[inset_0_0_55px_rgba(0,0,0,0.78),0_0_0_3px_#230C06] flex flex-col overflow-hidden relative">
-          {/* Top Chandelier Spotlight Cone */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,rgba(245,215,110,0.16),transparent_75%)]" />
+        <div className="flex-1 min-h-0 rounded-[36px] sm:rounded-[96px] bg-poker-felt border-2 border-[#D4AF37] shadow-[inset_0_0_58px_rgba(0,0,0,0.8),0_0_0_3px_#230C06] flex flex-col overflow-hidden relative">
+          {/* Overhead Chandelier Spotlight Cone */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_62%_100%_at_50%_0%,rgba(245,215,110,0.16),transparent_75%)]" />
 
-          {/* Opponent Seats Around Table Rim */}
+          {/* Opponents Seated Around the Oval Table Perimeter */}
           <OpponentStrip
             players={state.players}
             myId={state.myId}
             currentTurnPlayerId={state.currentTurnPlayerId}
-            direction={state.direction}
             amIHost={Boolean(me?.isHost)}
             onEliminateDisconnected={onEliminateDisconnected}
           />
 
-          {/* Center Emerald Felt with 3D Deck & Tilted Discard Pile */}
+          {/* Center Emerald Felt with 3D Deck & Flying-Card Discard Pile */}
           <CenterTable
             state={state}
             serverTimeOffset={serverTimeOffset}
             isMyTurn={isMyTurn}
             canDrawNow={canDrawNow}
-            onDraw={() => void onDraw()}
+            onDraw={() => {
+              setSelectedCardId(null);
+              void onDraw();
+            }}
+            onTapTableBackground={() => setSelectedCardId(null)}
           />
         </div>
       </div>
 
       {/* Dramatic Bankruptcy Elimination / Survival Banner */}
       {state.lastBanner && visibleBannerId === state.lastBanner.id && (
-        <div className="fixed inset-x-0 top-28 z-40 px-4 flex justify-center pointer-events-none">
+        <div className="fixed inset-x-0 top-24 z-40 px-4 flex justify-center pointer-events-none">
           <div
             className={[
               'px-5 py-3 rounded-2xl border-2 shadow-2xl flex items-center gap-3 animate-slide-up backdrop-blur-md',
@@ -348,14 +359,23 @@ export const GameTable: React.FC<GameTableProps> = ({
       {/* Floating Reactions Overlay */}
       <FloatingReactionsOverlay reactions={floatingReactions} />
 
-      {/* Bottom Mahogany Rail Player Hand Tray */}
+      {/* Bottom Mahogany Rail Player Hand Tray (Pop-up & Double-Tap Play) */}
       <PlayerHand
         state={state}
         isMyTurn={isMyTurn}
         canDrawNow={canDrawNow}
-        onInspectCard={(card) => setInspectedCard(card)}
-        onDraw={() => void onDraw()}
-        onOpenBlackMarket={() => setShowBlackMarket(true)}
+        selectedCardId={selectedCardId}
+        onTapCard={handleTapHandCard}
+        onConfirmPlaySelected={(card) => void executePlayCard(card)}
+        onClearSelection={() => setSelectedCardId(null)}
+        onDraw={() => {
+          setSelectedCardId(null);
+          void onDraw();
+        }}
+        onOpenBlackMarket={() => {
+          setSelectedCardId(null);
+          setShowBlackMarket(true);
+        }}
       />
 
       {/* Floating Action Window Overlay */}
@@ -385,19 +405,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         />
       )}
 
-      {/* Card Inspect Modal */}
-      {inspectedCard && inspectPlayability && (
-        <CardInspectModal
-          card={inspectedCard}
-          canPlay={inspectPlayability.canPlay}
-          disabledReason={inspectPlayability.disabledReason}
-          extraHint={inspectPlayability.extraHint}
-          onPlay={() => void handlePlayInspected()}
-          onClose={() => setInspectedCard(null)}
-        />
-      )}
-
-      {/* Target Selector Modal */}
+      {/* Target Selector Modal (only when STEAL / FAVOR / MIMIC needs target) */}
       {pendingTargetCard && (
         <TargetSelectorModal
           title={CARD_DEFINITIONS[pendingTargetCard.effectiveSkill].name}
