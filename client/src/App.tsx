@@ -20,6 +20,7 @@ import { Lobby } from './components/Lobby';
 import { GameTable } from './components/GameTable';
 import { WinnerScreen } from './components/WinnerScreen';
 import { RulebookModal } from './components/modals/RulebookModal';
+import { AudioSettingsModal } from './components/modals/AudioSettingsModal';
 
 export const App: React.FC = () => {
   const [connected, setConnected] = useState<boolean>(socket.connected);
@@ -28,6 +29,7 @@ export const App: React.FC = () => {
   const [floatingReactions, setFloatingReactions] = useState<TableReaction[]>([]);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
+  const [showAudioSettings, setShowAudioSettings] = useState<boolean>(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showError = useCallback((msg: string) => {
@@ -284,6 +286,7 @@ export const App: React.FC = () => {
           onKickPlayer={handleKick}
           onLeaveRoom={handleLeaveRoom}
           onOpenRulebook={() => setShowRulebook(true)}
+          onOpenAudioSettings={() => setShowAudioSettings(true)}
         />
       ) : gameState.phase === 'GAME_OVER' ? (
         <WinnerScreen
@@ -309,10 +312,14 @@ export const App: React.FC = () => {
           onSendReaction={handleSendReaction}
           onLeaveRoom={handleLeaveRoom}
           onOpenRulebook={() => setShowRulebook(true)}
+          onOpenAudioSettings={() => setShowAudioSettings(true)}
         />
       )}
 
       {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
+      {showAudioSettings && (
+        <AudioSettingsModal onClose={() => setShowAudioSettings(false)} />
+      )}
     </div>
   );
 };

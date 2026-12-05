@@ -8,6 +8,7 @@ import {
   Crown,
   Flame,
   LogOut,
+  Music,
   Play,
   Shield,
   Skull,
@@ -35,6 +36,7 @@ interface LobbyProps {
   onKickPlayer: (targetId: string) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
   onOpenRulebook: () => void;
+  onOpenAudioSettings: () => void;
 }
 
 export const Lobby: React.FC<LobbyProps> = ({
@@ -50,6 +52,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   onKickPlayer,
   onLeaveRoom,
   onOpenRulebook,
+  onOpenAudioSettings,
 }) => {
   const [name, setName] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState<string>(CEO_AVATARS[0].id);
@@ -106,6 +109,14 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenAudioSettings}
+                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700"
+                title="ตั้งค่าเสียง & เลือกเพลง"
+              >
+                <Music className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 onClick={onOpenRulebook}
@@ -566,14 +577,24 @@ export const Lobby: React.FC<LobbyProps> = ({
               />
               {connected ? 'เซิร์ฟเวอร์พร้อมลุย' : 'กำลังเชื่อมต่อเซิร์ฟเวอร์...'}
             </span>
-            <button
-              type="button"
-              onClick={onOpenRulebook}
-              className="text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              อ่านคู่มือการ์ด 124 ใบ
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenAudioSettings}
+                className="text-slate-300 hover:text-amber-300 font-semibold flex items-center gap-1"
+              >
+                <Music className="w-3.5 h-3.5 text-amber-400" />
+                เสียง / เพลง
+              </button>
+              <button
+                type="button"
+                onClick={onOpenRulebook}
+                className="text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                คู่มือการ์ด
+              </button>
+            </div>
           </div>
         </div>
 
