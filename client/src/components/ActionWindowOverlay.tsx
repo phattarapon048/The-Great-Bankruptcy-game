@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
@@ -16,6 +16,7 @@ import {
   findExactCoinSubset,
   formatCoinSelectionSummary,
 } from '../../../shared/coins';
+import { sound } from '../sound';
 
 interface ActionWindowOverlayProps {
   actionWindow: ActionWindowPublicState;
@@ -45,20 +46,26 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
   const [remainingMs, setRemainingMs] = useState<number>(actionWindow.durationMs);
   const [pickingMirrorTarget, setPickingMirrorTarget] = useState(false);
   const [busy, setBusy] = useState(false);
+  const lastTickSecRef = useRef<number>(-1);
 
-  // Smooth countdown timer synchronized with server clock offset
   useEffect(() => {
+    lastTickSecRef.current = -1;
     const update = () => {
       const approxServerNow = Date.now() + serverTimeOffset;
       const rem = Math.max(0, actionWindow.expiresAt - approxServerNow);
       setRemainingMs(rem);
+
+      const ceilSec = Math.ceil(rem / 1000);
+      if (ceilSec > 0 && ceilSec <= 3 && ceilSec !== lastTickSecRef.current) {
+        lastTickSecRef.current = ceilSec;
+        sound.playTick(ceilSec === 1);
+      }
     };
     update();
     const interval = setInterval(update, 50);
     return () => clearInterval(interval);
   }, [actionWindow.expiresAt, serverTimeOffset]);
 
-  // Reset target picker whenever stack grows
   useEffect(() => {
     setPickingMirrorTarget(false);
   }, [actionWindow.stack.length]);
@@ -102,7 +109,6 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
   return (
     <div className="fixed inset-x-0 top-14 sm:top-16 z-40 px-3 flex justify-center pointer-events-none">
       <div className="pointer-events-auto w-full max-w-lg bg-[#0E1525]/95 backdrop-blur-md border-2 border-amber-400/70 rounded-3xl shadow-2xl shadow-amber-500/25 overflow-hidden animate-slide-up">
-        {/* Countdown Progress Bar */}
         <div className="h-2 w-full bg-slate-900 overflow-hidden">
           <div
             className={[
@@ -116,7 +122,6 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
         </div>
 
         <div className="p-4 space-y-3">
-          {/* Header */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-7 h-7 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 animate-pulse">
@@ -150,7 +155,6 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
             </div>
           </div>
 
-          {/* Stack Chain */}
           <div className="space-y-1.5 max-h-32 overflow-y-auto custom-scroll bg-slate-950/70 border border-slate-800 rounded-2xl p-2.5">
             {actionWindow.stack.map((item, idx) => (
               <div
@@ -170,7 +174,6 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
             ))}
           </div>
 
-          {/* Inline Target Picker for MIRROR */}
           {pickingMirrorTarget && canMirror && mirrorCard ? (
             <div className="bg-sky-500/10 border border-sky-400/40 rounded-2xl p-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -209,7 +212,6 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
               </div>
             </div>
           ) : (
-            /* Instant Interrupt Action Buttons */
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"

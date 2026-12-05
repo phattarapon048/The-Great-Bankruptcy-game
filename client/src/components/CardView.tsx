@@ -19,6 +19,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { Card, CardTier, CardType } from '../../../shared/types';
+import { CardArt } from './CardArt';
 
 export function getCardVisualStyle(tier: CardTier): {
   outerBorder: string;
@@ -156,12 +157,17 @@ export const CardView: React.FC<CardViewProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'w-[104px] h-[142px] p-[1.5px] rounded-xl'
+      ? 'w-[104px] h-[146px] p-[1.5px] rounded-xl'
       : size === 'lg'
-        ? 'w-[220px] min-h-[296px] p-[2px] rounded-2xl'
-        : 'w-[122px] h-[168px] sm:w-[134px] sm:h-[184px] p-[2px] rounded-2xl';
+        ? 'w-[228px] min-h-[314px] p-[2px] rounded-2xl'
+        : 'w-[124px] h-[174px] sm:w-[136px] sm:h-[190px] p-[2px] rounded-2xl';
 
-  const innerPadding = size === 'sm' ? 'p-2 rounded-[10px]' : size === 'lg' ? 'p-4 rounded-[14px]' : 'p-2.5 rounded-[14px]';
+  const innerPadding =
+    size === 'sm'
+      ? 'p-2 rounded-[10px]'
+      : size === 'lg'
+        ? 'p-4 rounded-[14px]'
+        : 'p-2.5 rounded-[14px]';
 
   return (
     <button
@@ -172,7 +178,9 @@ export const CardView: React.FC<CardViewProps> = ({
         'group relative shrink-0 text-left bg-gradient-to-br transition-all duration-200 select-none',
         style.outerBorder,
         sizeClasses,
-        selected ? '-translate-y-3 ring-2 ring-amber-400 shadow-xl shadow-amber-500/30' : '',
+        selected
+          ? '-translate-y-3 ring-2 ring-amber-400 shadow-xl shadow-amber-500/30'
+          : '',
         playableHighlight && !disabled && !selected
           ? 'hover:-translate-y-2 shadow-lg ' + style.glow
           : 'hover:-translate-y-1',
@@ -186,8 +194,8 @@ export const CardView: React.FC<CardViewProps> = ({
           innerPadding,
         ].join(' ')}
       >
-        {/* Subtle top gradient sheen */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.06] to-transparent" />
+        {/* Subtle glossy sheen */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.07] to-transparent" />
 
         {/* Header: Tier pill & Coin value */}
         <div className="relative z-10 flex items-center justify-between gap-1">
@@ -207,33 +215,19 @@ export const CardView: React.FC<CardViewProps> = ({
           ) : null}
         </div>
 
-        {/* Center Icon Emblem */}
+        {/* Center Custom SVG Wall Street Illustration */}
         <div className="relative z-10 flex flex-col items-center justify-center my-auto py-1">
-          <div
-            className={[
-              'rounded-xl border flex items-center justify-center mb-1.5 transition-transform group-hover:scale-105',
-              style.iconBg,
-              size === 'sm' ? 'w-9 h-9' : size === 'lg' ? 'w-16 h-16' : 'w-11 h-11',
-            ].join(' ')}
-          >
-            {card.coinValue ? (
-              <span
-                className={
-                  size === 'lg'
-                    ? 'text-3xl font-extrabold'
-                    : size === 'sm'
-                      ? 'text-lg font-extrabold'
-                      : 'text-xl font-extrabold'
-                }
-              >
-                {card.coinValue}
-              </span>
-            ) : (
-              <CardTypeIcon
-                type={card.type}
-                className={size === 'lg' ? 'w-8 h-8' : size === 'sm' ? 'w-4 h-4' : 'w-5 h-5'}
-              />
-            )}
+          <div className="mb-1.5 transition-transform duration-200 group-hover:scale-105 drop-shadow-md">
+            <CardArt
+              type={card.type}
+              className={
+                size === 'lg'
+                  ? 'w-20 h-20'
+                  : size === 'sm'
+                    ? 'w-11 h-11'
+                    : 'w-14 h-14'
+              }
+            />
           </div>
 
           <div
@@ -256,7 +250,7 @@ export const CardView: React.FC<CardViewProps> = ({
           )}
         </div>
 
-        {/* Footer description snippet on lg, or indicator on md */}
+        {/* Footer */}
         {size === 'lg' ? (
           <p className="relative z-10 text-xs text-slate-300 leading-relaxed bg-slate-900/80 border border-slate-700/60 rounded-xl p-2.5 mt-2">
             {card.description}

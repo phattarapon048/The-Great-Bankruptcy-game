@@ -1,22 +1,31 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   HelpCircle,
   LogOut,
+  MessageSquare,
   ShieldCheck,
   Skull,
   TrendingDown,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   BlackMarketDealType,
   Card,
   ClientGameState,
   SkillCardType,
+  TableReaction,
 } from '../../../shared/types';
 import { CARD_DEFINITIONS, TARGETED_SKILL_TYPES } from '../../../shared/cards';
+import { sound } from '../sound';
 import { OpponentStrip } from './OpponentStrip';
 import { CenterTable } from './CenterTable';
 import { PlayerHand, getCardPlayability } from './PlayerHand';
 import { ActionWindowOverlay } from './ActionWindowOverlay';
+import {
+  ChatReactionDrawer,
+  FloatingReactionsOverlay,
+} from './ChatReactionDrawer';
 import { BlackMarketModal } from './modals/BlackMarketModal';
 import { TargetSelectorModal } from './modals/TargetSelectorModal';
 import { SeeFutureModal } from './modals/SeeFutureModal';
@@ -28,6 +37,7 @@ import { CardInspectModal } from './modals/CardInspectModal';
 interface GameTableProps {
   state: ClientGameState;
   serverTimeOffset: number;
+  floatingReactions: TableReaction[];
   onPlayCard: (cardId: string, targetId?: string) => Promise<void>;
   onBlackMarket: (
     dealType: BlackMarketDealType,
@@ -41,6 +51,8 @@ interface GameTableProps {
   onDefuse: (shield: 'BAILOUT' | 'TYCOON_SHIELD') => Promise<void>;
   onReinsert: (position: number | 'RANDOM') => Promise<void>;
   onEliminateDisconnected: (targetId: string) => Promise<void>;
+  onSendChat: (text: string) => Promise<void>;
+  onSendReaction: (emoji: string, phrase?: string) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
   onOpenRulebook: () => void;
 }
@@ -48,6 +60,7 @@ interface GameTableProps {
 export const GameTable: React.FC<GameTableProps> = ({
   state,
   serverTimeOffset,
+  floatingReactions,
   onPlayCard,
   onBlackMarket,
   onPassWindow,
@@ -57,6 +70,8 @@ export const GameTable: React.FC<GameTableProps> = ({
   onDefuse,
   onReinsert,
   onEliminateDisconnected,
+  onSendChat,
+  onSendReaction,
   onLeaveRoom,
   onOpenRulebook,
 }) => {
@@ -66,26 +81,106 @@ export const GameTable: React.FC<GameTableProps> = ({
     effectiveSkill: SkillCardType;
   } | null>(null);
   const [showBlackMarket, setShowBlackMarket] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const [lastSeenChatCount, setLastSeenChatCount] = useState(
+    state.chatMessages.length
+  );
   const [visibleBannerId, setVisibleBannerId] = useState<string | null>(null);
+  const [shaking, setShaking] = useState(false);
+  const [muted, setMuted] = useState<boolean>(sound.isMuted());
+
+  const prevStackLenRef = useRef<number>(0);
+  const prevTopStackIdRef = useRef<string | null>(null);
+  const prevDeckCountRef = useRef<number>(state.drawDeckCount);
+  const prevDefuseIdRef = useRef<string | null>(null);
 
   const me = state.players.find((p) => p.id === state.myId);
   const isMyTurn = state.currentTurnPlayerId === state.myId && Boolean(me?.alive);
   const canDrawNow = isMyTurn && state.turnSubPhase === 'ACTION';
 
-  // Show dramatic Bankruptcy/Survival banner briefly whenever lastBanner changes
+  // Sync unread chat count when chat drawer is open
+  useEffect(() => {
+    if (showChat) {
+      setLastSeenChatCount(state.chatMessages.length);
+    }
+  }, [showChat, state.chatMessages.length]);
+
+  const unreadChat = showChat
+    ? 0
+    : Math.max(0, state.chatMessages.length - lastSeenChatCount);
+
+  // Sound FX: Action Window & Stack changes
+  useEffect(() => {
+    const stack = state.actionWindow?.stack ?? [];
+    const top = stack[stack.length - 1];
+    if (top && top.id !== prevTopStackIdRef.current) {
+      prevTopStackIdRef.current = top.id;
+      if (top.kind === 'STOP' || top.kind === 'BM_5_STOP') {
+        sound.playStopInterrupt();
+      } else if (top.kind === 'MIRROR') {
+        sound.playMirror();
+      } else if (top.kind === 'BM_4_STEAL') {
+        sound.playBlackMarket();
+      } else {
+        sound.playCardPlay();
+      }
+    }
+    if (stack.length === 0) {
+      prevTopStackIdRef.current = null;
+    }
+    prevStackLenRef.current = stack.length;
+  }, [state.actionWindow]);
+
+  // Sound FX: Deck draw
+  useEffect(() => {
+    if (state.drawDeckCount < prevDeckCountRef.current) {
+      sound.playDraw();
+    }
+    prevDeckCountRef.current = state.drawDeckCount;
+  }, [state.drawDeckCount]);
+
+  // Sound FX: Defuse crisis alert
+  useEffect(() => {
+    const defuseKey = state.pendingDefuse
+      ? `${state.pendingDefuse.playerId}_${state.drawDeckCount}`
+      : null;
+    if (defuseKey && defuseKey !== prevDefuseIdRef.current) {
+      prevDefuseIdRef.current = defuseKey;
+      sound.playBankruptcyAlarm();
+      setShaking(true);
+      setTimeout(() => setShaking(false), 550);
+    }
+    if (!defuseKey) {
+      prevDefuseIdRef.current = null;
+    }
+  }, [state.pendingDefuse, state.drawDeckCount]);
+
+  // Sound FX + Screen Shake + Banner on Bankruptcy Elimination / Survival
   useEffect(() => {
     if (!state.lastBanner) return;
     setVisibleBannerId(state.lastBanner.id);
+    if (state.lastBanner.survived) {
+      sound.playDefuseSuccess();
+    } else {
+      sound.playBankruptcyAlarm();
+      setShaking(true);
+      setTimeout(() => setShaking(false), 550);
+    }
     const t = setTimeout(() => setVisibleBannerId(null), 4000);
     return () => clearTimeout(t);
   }, [state.lastBanner?.id]);
 
-  // Clear inspected card if it's no longer in hand
   useEffect(() => {
     if (inspectedCard && !state.myHand.some((c) => c.id === inspectedCard.id)) {
       setInspectedCard(null);
     }
   }, [state.myHand, inspectedCard]);
+
+  const toggleMute = () => {
+    const next = !muted;
+    sound.setMuted(next);
+    setMuted(next);
+  };
 
   const handlePlayInspected = async () => {
     if (!inspectedCard) return;
@@ -112,7 +207,12 @@ export const GameTable: React.FC<GameTableProps> = ({
     : null;
 
   return (
-    <div className="h-[100dvh] w-full bg-wallstreet-grid flex flex-col overflow-hidden relative">
+    <div
+      className={[
+        'h-[100dvh] w-full bg-wallstreet-grid flex flex-col overflow-hidden relative',
+        shaking ? 'animate-screen-shake' : '',
+      ].join(' ')}
+    >
       {/* Top App Header */}
       <header className="shrink-0 h-12 px-3 sm:px-4 border-b border-slate-800/90 bg-[#0D1322]/95 backdrop-blur flex items-center justify-between gap-2 z-30">
         <div className="flex items-center gap-2 min-w-0">
@@ -130,6 +230,37 @@ export const GameTable: React.FC<GameTableProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* Chat & Taunts button */}
+          <button
+            type="button"
+            onClick={() => setShowChat(true)}
+            className="relative px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold flex items-center gap-1"
+            title="แชต & ส่งวลีปั่น"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">แชต / ปั่น</span>
+            {unreadChat > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">
+                {unreadChat > 9 ? '9+' : unreadChat}
+              </span>
+            )}
+          </button>
+
+          {/* Mute/Unmute Sound FX */}
+          <button
+            type="button"
+            onClick={toggleMute}
+            className={`p-1.5 rounded-xl border ${
+              muted
+                ? 'bg-slate-900 border-slate-800 text-slate-500'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-emerald-300'
+            }`}
+            title={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
+          >
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+
+          {/* Rulebook */}
           <button
             type="button"
             onClick={onOpenRulebook}
@@ -137,12 +268,18 @@ export const GameTable: React.FC<GameTableProps> = ({
             title="คู่มือการ์ด & กติกา"
           >
             <HelpCircle className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">คู่มือการ์ด</span>
+            <span className="hidden sm:inline">คู่มือ</span>
           </button>
+
+          {/* Leave Room */}
           <button
             type="button"
             onClick={() => {
-              if (window.confirm('ต้องการออกจากห้องนี้ใช่หรือไม่? (หากเกมยังไม่จบจะถือว่าสละสิทธิ์)')) {
+              if (
+                window.confirm(
+                  'ต้องการออกจากห้องนี้ใช่หรือไม่? (หากเกมยังไม่จบจะถือว่าสละสิทธิ์)'
+                )
+              ) {
                 void onLeaveRoom();
               }
             }}
@@ -193,9 +330,13 @@ export const GameTable: React.FC<GameTableProps> = ({
         </div>
       )}
 
+      {/* Floating Reactions Overlay */}
+      <FloatingReactionsOverlay reactions={floatingReactions} />
+
       {/* Center Table */}
       <CenterTable
         state={state}
+        serverTimeOffset={serverTimeOffset}
         isMyTurn={isMyTurn}
         canDrawNow={canDrawNow}
         onDraw={() => void onDraw()}
@@ -211,7 +352,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onOpenBlackMarket={() => setShowBlackMarket(true)}
       />
 
-      {/* Floating Action Window Overlay (5s Interrupt Timer) */}
+      {/* Floating Action Window Overlay */}
       {state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow && (
         <ActionWindowOverlay
           actionWindow={state.actionWindow}
@@ -227,6 +368,17 @@ export const GameTable: React.FC<GameTableProps> = ({
         />
       )}
 
+      {/* Chat & Quick Taunts Drawer */}
+      {showChat && (
+        <ChatReactionDrawer
+          messages={state.chatMessages}
+          myId={state.myId}
+          onSendChat={onSendChat}
+          onSendReaction={onSendReaction}
+          onClose={() => setShowChat(false)}
+        />
+      )}
+
       {/* Card Inspect Modal */}
       {inspectedCard && inspectPlayability && (
         <CardInspectModal
@@ -239,7 +391,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         />
       )}
 
-      {/* Target Selector Modal (for STEAL / FAVOR / MIMIC) */}
+      {/* Target Selector Modal */}
       {pendingTargetCard && (
         <TargetSelectorModal
           title={CARD_DEFINITIONS[pendingTargetCard.effectiveSkill].name}
@@ -269,11 +421,14 @@ export const GameTable: React.FC<GameTableProps> = ({
           isActionWindow={state.turnSubPhase === 'ACTION_WINDOW'}
           hasTycoonShield={Boolean(me?.hasTycoonShield)}
           onClose={() => setShowBlackMarket(false)}
-          onConfirmDeal={onBlackMarket}
+          onConfirmDeal={async (dealType, coinCardIds, targetId) => {
+            sound.playBlackMarket();
+            await onBlackMarket(dealType, coinCardIds, targetId);
+          }}
         />
       )}
 
-      {/* See Future / Peek Modal (Only visible to the peeking player) */}
+      {/* See Future Modal */}
       {state.turnSubPhase === 'RESOLVING_SEE_FUTURE' && state.seeFuture && (
         <SeeFutureModal
           seeFuture={state.seeFuture}
@@ -281,7 +436,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         />
       )}
 
-      {/* Favor Give Card Modal (Only visible to the target player) */}
+      {/* Favor Give Card Modal */}
       {state.turnSubPhase === 'RESOLVING_FAVOR' &&
         state.pendingFavor &&
         state.pendingFavor.targetId === state.myId && (
@@ -292,7 +447,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           />
         )}
 
-      {/* Defuse Modal (Only visible to the player who drew BANKRUPTCY) */}
+      {/* Defuse Modal */}
       {state.turnSubPhase === 'RESOLVING_DEFUSE' &&
         state.pendingDefuse &&
         state.pendingDefuse.playerId === state.myId && (

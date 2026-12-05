@@ -5,18 +5,23 @@ import {
   BankruptcyBanner,
   BlackMarketDealType,
   Card,
+  ChatMessage,
   ClientGameState,
   GameLogEntry,
   GameMode,
   JoinRoomResult,
   LastPlayedSkill,
+  MvpAward,
   PendingDefuseState,
   PendingFavorState,
   PendingReinsertState,
   PendingSeeFutureState,
+  PlayerStats,
   PublicPlayer,
   RoomPhase,
+  RoomSettings,
   SkillCardType,
+  TableReaction,
   TurnSubPhase,
 } from '../../shared/types';
 import {
@@ -30,22 +35,28 @@ import {
   MIRRORABLE_SKILL_TYPES,
   TARGETED_SKILL_TYPES,
 } from '../../shared/cards';
+import { BOT_PRESET_NAMES, CEO_AVATARS, QUICK_TAUNTS } from '../../shared/avatars';
+import { findExactCoinSubset } from '../../shared/coins';
 
 export const ACTION_WINDOW_MS = 5000;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_LOGS = 60;
+const MAX_CHAT = 50;
 
 export interface ServerPlayer {
   id: string;
   reconnectToken: string;
   socketId: string | null;
   name: string;
+  avatarId: string;
   isHost: boolean;
+  isBot: boolean;
   alive: boolean;
   connected: boolean;
   hand: Card[];
   tycoonShieldCoins: Card[];
   eliminatedAt?: number;
+  stats: PlayerStats;
 }
 
 interface InternalActionWindow {
@@ -60,12 +71,18 @@ export interface RoomState {
   roomCode: string;
   phase: RoomPhase;
   mode: GameMode;
+  settings: RoomSettings;
   turnSubPhase: TurnSubPhase;
   players: ServerPlayer[];
   drawDeck: Card[];
   discardPile: Card[];
   lastPlayedSkill: LastPlayedSkill | null;
   currentTurnPlayerId: string | null;
+  turnExpiresAt: number | null;
+  turnTimer: ReturnType<typeof setTimeout> | null;
+  botTimer: ReturnType<typeof setTimeout> | null;
+  botActionsThisTurn: number;
+  botKnowsTopIsBankruptcy: boolean;
   direction: 1 | -1;
   pendingDraws: number;
   actionWindow: InternalActionWindow | null;
@@ -76,12 +93,26 @@ export interface RoomState {
   pendingBankruptcyCard: Card | null;
   winnerId: string | null;
   winnerName: string | null;
+  mvpAwards: MvpAward[];
   logs: GameLogEntry[];
+  chatMessages: ChatMessage[];
   lastBanner: BankruptcyBanner | null;
   createdAt: number;
 }
 
 export type BroadcastFn = (roomCode: string) => void;
+export type ReactionBroadcastFn = (roomCode: string, reaction: TableReaction) => void;
+
+function createEmptyStats(): PlayerStats {
+  return {
+    skillsPlayed: 0,
+    stopsPlayed: 0,
+    mirrorsPlayed: 0,
+    coinsSpent: 0,
+    bankruptciesDefused: 0,
+    cardsDrawn: 0,
+  };
+}
 
 function shuffleInPlace<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -146,18 +177,28 @@ export class GameEngine {
   private rooms = new Map<string, RoomState>();
   private socketIndex = new Map<string, { roomCode: string; playerId: string }>();
   private onBroadcast: BroadcastFn;
-  private actionWindowMs: number;
+  private onReaction?: ReactionBroadcastFn;
+  private defaultActionWindowMs: number;
+  private enableAutoTimers: boolean;
 
-  constructor(onBroadcast: BroadcastFn, actionWindowMs = ACTION_WINDOW_MS) {
+  constructor(
+    onBroadcast: BroadcastFn,
+    actionWindowMs = ACTION_WINDOW_MS,
+    options?: { onReaction?: ReactionBroadcastFn; enableAutoTimers?: boolean }
+  ) {
     this.onBroadcast = onBroadcast;
-    this.actionWindowMs = actionWindowMs;
+    this.onReaction = options?.onReaction;
+    this.defaultActionWindowMs = actionWindowMs;
+    this.enableAutoTimers = options?.enableAutoTimers ?? true;
   }
 
   public getRoom(roomCode: string): RoomState | undefined {
     return this.rooms.get(roomCode.toUpperCase());
   }
 
-  public getSocketMembership(socketId: string): { roomCode: string; playerId: string } | undefined {
+  public getSocketMembership(
+    socketId: string
+  ): { roomCode: string; playerId: string } | undefined {
     return this.socketIndex.get(socketId);
   }
 
@@ -172,7 +213,19 @@ export class GameEngine {
     throw new Error('ไม่สามารถสร้างรหัสห้องได้ กรุณาลองใหม่');
   }
 
-  private addLog(room: RoomState, text: string, tone: GameLogEntry['tone'] = 'info'): void {
+  private pickRandomAvatar(usedIds?: Set<string>): string {
+    const unused = usedIds
+      ? CEO_AVATARS.filter((a) => !usedIds.has(a.id))
+      : CEO_AVATARS;
+    const pool = unused.length > 0 ? unused : CEO_AVATARS;
+    return pool[crypto.randomInt(0, pool.length)].id;
+  }
+
+  private addLog(
+    room: RoomState,
+    text: string,
+    tone: GameLogEntry['tone'] = 'info'
+  ): void {
     room.logs.push({
       id: makeId('log'),
       timestamp: Date.now(),
@@ -192,7 +245,11 @@ export class GameEngine {
     return room.players.find((p) => p.id === playerId);
   }
 
-  private getNextAlivePlayer(room: RoomState, fromPlayerId: string, dir?: 1 | -1): ServerPlayer | null {
+  private getNextAlivePlayer(
+    room: RoomState,
+    fromPlayerId: string,
+    dir?: 1 | -1
+  ): ServerPlayer | null {
     const useDir = dir ?? room.direction;
     const total = room.players.length;
     if (total === 0) return null;
@@ -218,33 +275,164 @@ export class GameEngine {
     }
   }
 
-  public createRoom(playerName: string, socketId: string): JoinRoomResult {
+  private clearTurnTimer(room: RoomState): void {
+    if (room.turnTimer) {
+      clearTimeout(room.turnTimer);
+      room.turnTimer = null;
+    }
+    room.turnExpiresAt = null;
+  }
+
+  private clearBotTimer(room: RoomState): void {
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+  }
+
+  private clearAllTimers(room: RoomState): void {
+    this.clearActionWindowTimer(room);
+    this.clearTurnTimer(room);
+    this.clearBotTimer(room);
+  }
+
+  private syncAndBroadcast(room: RoomState): void {
+    if (this.enableAutoTimers && room.phase === 'PLAYING') {
+      this.refreshTurnTimer(room);
+      this.scheduleBotStep(room);
+    } else {
+      this.clearTurnTimer(room);
+      this.clearBotTimer(room);
+    }
+    this.onBroadcast(room.roomCode);
+  }
+
+  private getActionWindowDurationMs(room: RoomState): number {
+    if (room.settings?.actionWindowSec) {
+      return room.settings.actionWindowSec * 1000;
+    }
+    return this.defaultActionWindowMs;
+  }
+
+  private refreshTurnTimer(room: RoomState): void {
+    this.clearTurnTimer(room);
+    if (room.phase !== 'PLAYING') return;
+    if (room.turnSubPhase === 'ACTION_WINDOW') return;
+    const timeoutSec = room.settings.turnTimeoutSec;
+    if (!timeoutSec || timeoutSec <= 0) return;
+
+    // Identify whose decision we are waiting on
+    const activePlayerId = this.getBlockingPlayerId(room);
+    if (!activePlayerId) return;
+    const activePlayer = this.getPlayer(room, activePlayerId);
+    if (!activePlayer || activePlayer.isBot) return; // bots act immediately via botTimer
+
+    const durationMs = timeoutSec * 1000;
+    room.turnExpiresAt = Date.now() + durationMs;
+    const code = room.roomCode;
+    const subPhaseSnapshot = room.turnSubPhase;
+
+    room.turnTimer = setTimeout(() => {
+      const r = this.rooms.get(code);
+      if (!r || r.phase !== 'PLAYING' || r.turnSubPhase !== subPhaseSnapshot) return;
+      const blockerId = this.getBlockingPlayerId(r);
+      if (!blockerId || blockerId !== activePlayerId) return;
+      const p = this.getPlayer(r, blockerId);
+      if (!p || !p.alive) return;
+
+      this.addLog(
+        r,
+        `⏰ CEO ${p.name} หมดเวลาตัดสินใจ (AFK) — ระบบดำเนินการให้อัตโนมัติ!`,
+        'warning'
+      );
+
+      try {
+        if (r.turnSubPhase === 'ACTION') {
+          this.drawCard(code, p.id);
+        } else if (r.turnSubPhase === 'RESOLVING_SEE_FUTURE') {
+          this.finishSeeFuture(code, p.id);
+        } else if (r.turnSubPhase === 'RESOLVING_FAVOR') {
+          const fallbackCard = this.pickLeastValuableCard(p.hand);
+          if (fallbackCard) {
+            this.respondFavor(code, p.id, fallbackCard.id);
+          }
+        } else if (r.turnSubPhase === 'RESOLVING_DEFUSE' && r.pendingDefuse) {
+          const shield = r.pendingDefuse.hasBailoutCard ? 'BAILOUT' : 'TYCOON_SHIELD';
+          this.chooseDefuse(code, p.id, shield);
+        } else if (r.turnSubPhase === 'RESOLVING_REINSERT') {
+          this.reinsertBankruptcy(code, p.id, 'RANDOM');
+        }
+      } catch {
+        // Ignore if state changed concurrently
+      }
+    }, durationMs);
+  }
+
+  private getBlockingPlayerId(room: RoomState): string | null {
+    switch (room.turnSubPhase) {
+      case 'ACTION':
+        return room.currentTurnPlayerId;
+      case 'RESOLVING_SEE_FUTURE':
+        return room.seeFuture?.playerId ?? null;
+      case 'RESOLVING_FAVOR':
+        return room.pendingFavor?.targetId ?? null;
+      case 'RESOLVING_DEFUSE':
+        return room.pendingDefuse?.playerId ?? null;
+      case 'RESOLVING_REINSERT':
+        return room.pendingReinsert?.playerId ?? null;
+      default:
+        return null;
+    }
+  }
+
+  public createRoom(
+    playerName: string,
+    socketId: string,
+    avatarId?: string
+  ): JoinRoomResult {
     const cleanName = playerName.trim().slice(0, 20);
     if (!cleanName) throw new Error('กรุณากรอกชื่อ CEO ของคุณ');
 
     const roomCode = this.generateRoomCode();
+    const chosenAvatar =
+      avatarId && CEO_AVATARS.some((a) => a.id === avatarId)
+        ? avatarId
+        : this.pickRandomAvatar();
+
     const player: ServerPlayer = {
       id: makeId('ceo'),
       reconnectToken: makeId('tok'),
       socketId,
       name: cleanName,
+      avatarId: chosenAvatar,
       isHost: true,
+      isBot: false,
       alive: true,
       connected: true,
       hand: [],
       tycoonShieldCoins: [],
+      stats: createEmptyStats(),
     };
 
     const room: RoomState = {
       roomCode,
       phase: 'LOBBY',
       mode: 'NORMAL',
+      settings: {
+        actionWindowSec: 5,
+        turnTimeoutSec: 45,
+      },
       turnSubPhase: 'ACTION',
       players: [player],
       drawDeck: [],
       discardPile: [],
       lastPlayedSkill: null,
       currentTurnPlayerId: null,
+      turnExpiresAt: null,
+      turnTimer: null,
+      botTimer: null,
+      botActionsThisTurn: 0,
+      botKnowsTopIsBankruptcy: false,
       direction: 1,
       pendingDraws: 0,
       actionWindow: null,
@@ -255,7 +443,9 @@ export class GameEngine {
       pendingBankruptcyCard: null,
       winnerId: null,
       winnerName: null,
+      mvpAwards: [],
       logs: [],
+      chatMessages: [],
       lastBanner: null,
       createdAt: Date.now(),
     };
@@ -263,7 +453,7 @@ export class GameEngine {
     this.addLog(room, `🏢 CEO ${cleanName} เปิดห้องประชุม #${roomCode}`, 'info');
     this.rooms.set(roomCode, room);
     this.socketIndex.set(socketId, { roomCode, playerId: player.id });
-    this.onBroadcast(roomCode);
+    this.syncAndBroadcast(room);
 
     return {
       roomCode,
@@ -272,7 +462,12 @@ export class GameEngine {
     };
   }
 
-  public joinRoom(roomCodeRaw: string, playerName: string, socketId: string): JoinRoomResult {
+  public joinRoom(
+    roomCodeRaw: string,
+    playerName: string,
+    socketId: string,
+    avatarId?: string
+  ): JoinRoomResult {
     const roomCode = roomCodeRaw.trim().toUpperCase();
     const cleanName = playerName.trim().slice(0, 20);
     if (!cleanName) throw new Error('กรุณากรอกชื่อ CEO ของคุณ');
@@ -280,30 +475,43 @@ export class GameEngine {
 
     const room = this.rooms.get(roomCode);
     if (!room) throw new Error(`ไม่พบห้องรหัส "${roomCode}"`);
-    if (room.phase !== 'LOBBY') throw new Error('เกมในห้องนี้เริ่มไปแล้ว ไม่สามารถเข้าร่วมได้');
-    if (room.players.length >= 10) throw new Error('ห้องเต็มแล้ว (รองรับสูงสุด 10 CEO)');
+    if (room.phase !== 'LOBBY')
+      throw new Error('เกมในห้องนี้เริ่มไปแล้ว ไม่สามารถเข้าร่วมได้');
+    if (room.players.length >= 10)
+      throw new Error('ห้องเต็มแล้ว (รองรับสูงสุด 10 CEO)');
 
     const dupName = room.players.some(
       (p) => p.name.toLowerCase() === cleanName.toLowerCase()
     );
-    const finalName = dupName ? `${cleanName} #${room.players.length + 1}` : cleanName;
+    const finalName = dupName
+      ? `${cleanName} #${room.players.length + 1}`
+      : cleanName;
+
+    const usedAvatars = new Set(room.players.map((p) => p.avatarId));
+    const chosenAvatar =
+      avatarId && CEO_AVATARS.some((a) => a.id === avatarId)
+        ? avatarId
+        : this.pickRandomAvatar(usedAvatars);
 
     const player: ServerPlayer = {
       id: makeId('ceo'),
       reconnectToken: makeId('tok'),
       socketId,
       name: finalName,
+      avatarId: chosenAvatar,
       isHost: false,
+      isBot: false,
       alive: true,
       connected: true,
       hand: [],
       tycoonShieldCoins: [],
+      stats: createEmptyStats(),
     };
 
     room.players.push(player);
     this.socketIndex.set(socketId, { roomCode, playerId: player.id });
     this.addLog(room, `💼 CEO ${finalName} เข้าร่วมห้องประชุม`, 'info');
-    this.onBroadcast(roomCode);
+    this.syncAndBroadcast(room);
 
     return {
       roomCode,
@@ -312,12 +520,141 @@ export class GameEngine {
     };
   }
 
-  public reconnectPlayer(roomCodeRaw: string, reconnectToken: string, socketId: string): JoinRoomResult {
+  public addBot(roomCode: string, hostId: string): void {
+    const room = this.requireRoom(roomCode);
+    const host = this.requirePlayer(room, hostId);
+    if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้นที่เพิ่มบอทได้');
+    if (room.phase !== 'LOBBY') throw new Error('เพิ่มบอทได้เฉพาะในหน้าล็อบบี้เท่านั้น');
+    if (room.players.length >= 10) throw new Error('ห้องเต็มแล้ว (สูงสุด 10 CEO)');
+
+    const usedNames = new Set(room.players.map((p) => p.name));
+    const availableNames = BOT_PRESET_NAMES.filter((n) => !usedNames.has(n));
+    const botName =
+      availableNames.length > 0
+        ? availableNames[crypto.randomInt(0, availableNames.length)]
+        : `บอท CEO #${room.players.length + 1}`;
+
+    const usedAvatars = new Set(room.players.map((p) => p.avatarId));
+    const bot: ServerPlayer = {
+      id: makeId('bot'),
+      reconnectToken: makeId('btok'),
+      socketId: null,
+      name: botName,
+      avatarId: this.pickRandomAvatar(usedAvatars),
+      isHost: false,
+      isBot: true,
+      alive: true,
+      connected: true,
+      hand: [],
+      tycoonShieldCoins: [],
+      stats: createEmptyStats(),
+    };
+
+    room.players.push(bot);
+    this.addLog(room, `🤖 ${botName} (AI CEO) เข้าร่วมโต๊ะประชุม!`, 'info');
+    this.syncAndBroadcast(room);
+  }
+
+  public setAvatar(roomCode: string, playerId: string, avatarId: string): void {
+    const room = this.requireRoom(roomCode);
+    const player = this.requirePlayer(room, playerId);
+    if (!CEO_AVATARS.some((a) => a.id === avatarId)) {
+      throw new Error('ไม่พบ Avatar นี้');
+    }
+    player.avatarId = avatarId;
+    this.syncAndBroadcast(room);
+  }
+
+  public updateSettings(
+    roomCode: string,
+    hostId: string,
+    partial: Partial<RoomSettings>
+  ): void {
+    const room = this.requireRoom(roomCode);
+    const host = this.requirePlayer(room, hostId);
+    if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้นที่ปรับตั้งค่าห้องได้');
+    if (room.phase !== 'LOBBY') throw new Error('ปรับตั้งค่าได้เฉพาะในหน้าล็อบบี้');
+
+    if (
+      partial.actionWindowSec !== undefined &&
+      [3, 5, 8].includes(partial.actionWindowSec)
+    ) {
+      room.settings.actionWindowSec = partial.actionWindowSec;
+    }
+    if (
+      partial.turnTimeoutSec !== undefined &&
+      [0, 30, 45, 60].includes(partial.turnTimeoutSec)
+    ) {
+      room.settings.turnTimeoutSec = partial.turnTimeoutSec;
+    }
+
+    this.addLog(
+      room,
+      `⚙️ ตั้งค่าห้อง: Action Window ${room.settings.actionWindowSec} วิ | เวลาเทิร์น ${
+        room.settings.turnTimeoutSec === 0
+          ? 'ไม่จำกัด'
+          : `${room.settings.turnTimeoutSec} วิ`
+      }`,
+      'info'
+    );
+    this.syncAndBroadcast(room);
+  }
+
+  public sendChat(roomCode: string, playerId: string, textRaw: string): void {
+    const room = this.requireRoom(roomCode);
+    const player = this.requirePlayer(room, playerId);
+    const text = textRaw.trim().slice(0, 140);
+    if (!text) return;
+
+    room.chatMessages.push({
+      id: makeId('msg'),
+      playerId: player.id,
+      playerName: player.name,
+      avatarId: player.avatarId,
+      text,
+      timestamp: Date.now(),
+    });
+    if (room.chatMessages.length > MAX_CHAT) {
+      room.chatMessages.splice(0, room.chatMessages.length - MAX_CHAT);
+    }
+    this.onBroadcast(room.roomCode);
+  }
+
+  public sendReaction(
+    roomCode: string,
+    playerId: string,
+    emoji: string,
+    phrase?: string
+  ): void {
+    const room = this.requireRoom(roomCode);
+    const player = this.requirePlayer(room, playerId);
+    const cleanEmoji = emoji.trim().slice(0, 8);
+    if (!cleanEmoji) return;
+
+    const reaction: TableReaction = {
+      id: makeId('rxn'),
+      playerId: player.id,
+      playerName: player.name,
+      avatarId: player.avatarId,
+      emoji: cleanEmoji,
+      phrase: phrase ? phrase.trim().slice(0, 40) : undefined,
+      timestamp: Date.now(),
+    };
+    this.onReaction?.(room.roomCode, reaction);
+  }
+
+  public reconnectPlayer(
+    roomCodeRaw: string,
+    reconnectToken: string,
+    socketId: string
+  ): JoinRoomResult {
     const roomCode = roomCodeRaw.trim().toUpperCase();
     const room = this.rooms.get(roomCode);
     if (!room) throw new Error('ไม่พบห้องนี้แล้ว');
 
-    const player = room.players.find((p) => p.reconnectToken === reconnectToken);
+    const player = room.players.find(
+      (p) => !p.isBot && p.reconnectToken === reconnectToken
+    );
     if (!player) throw new Error('เซสชันหมดอายุหรือไม่พบข้อมูลผู้เล่น');
 
     if (player.socketId && player.socketId !== socketId) {
@@ -353,22 +690,21 @@ export class GameEngine {
       player.connected = false;
     }
 
-    if (room.phase === 'LOBBY') {
-      // Remove disconnected player in lobby cleanly if no one else, or keep briefly
-      // Actually removing cleanly if all disconnected cleans up memory
-      this.addLog(room, `⚠️ CEO ${player.name} หลุดการเชื่อมต่อ`, 'warning');
-      this.ensureConnectedHost(room);
-    } else {
-      this.addLog(room, `⚠️ CEO ${player.name} ขาดการเชื่อมต่อชั่วคราว (สามารถรีเฟรชเพื่อกลับมาได้)`, 'warning');
-      this.ensureConnectedHost(room);
-    }
+    this.addLog(
+      room,
+      room.phase === 'LOBBY'
+        ? `⚠️ CEO ${player.name} หลุดการเชื่อมต่อ`
+        : `⚠️ CEO ${player.name} ขาดการเชื่อมต่อชั่วคราว (รีเฟรชเพื่อกลับมาได้)`,
+      'warning'
+    );
+    this.ensureConnectedHost(room);
 
-    if (room.players.every((p) => !p.connected)) {
-      // Schedule room cleanup if empty/all disconnected for 2 minutes
+    const hasConnectedHuman = room.players.some((p) => !p.isBot && p.connected);
+    if (!hasConnectedHuman) {
       setTimeout(() => {
         const current = this.rooms.get(room.roomCode);
-        if (current && current.players.every((p) => !p.connected)) {
-          this.clearActionWindowTimer(current);
+        if (current && !current.players.some((p) => !p.isBot && p.connected)) {
+          this.clearAllTimers(current);
           this.rooms.delete(room.roomCode);
         }
       }, 120_000);
@@ -392,8 +728,9 @@ export class GameEngine {
     if (room.phase === 'LOBBY' || room.phase === 'GAME_OVER') {
       room.players.splice(idx, 1);
       this.addLog(room, `🚪 CEO ${player.name} ออกจากห้องประชุม`, 'info');
-      if (room.players.length === 0) {
-        this.clearActionWindowTimer(room);
+      const hasHuman = room.players.some((p) => !p.isBot);
+      if (!hasHuman) {
+        this.clearAllTimers(room);
         this.rooms.delete(room.roomCode);
         return;
       }
@@ -402,20 +739,21 @@ export class GameEngine {
       return;
     }
 
-    // Mid-game voluntary leave: eliminate the player cleanly so the game continues
     player.connected = false;
     player.socketId = null;
     if (player.alive) {
       this.forceEliminatePlayer(room, player, 'ลาออกจากบริษัทกลางคัน (ออกจากห้อง)');
     }
     this.ensureConnectedHost(room);
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   private ensureConnectedHost(room: RoomState): void {
-    const currentHost = room.players.find((p) => p.isHost);
+    const currentHost = room.players.find((p) => p.isHost && !p.isBot);
     if (currentHost && currentHost.connected) return;
-    const candidate = room.players.find((p) => p.connected) ?? room.players[0];
+    const candidate =
+      room.players.find((p) => !p.isBot && p.connected) ??
+      room.players.find((p) => !p.isBot);
     if (!candidate) return;
     for (const p of room.players) {
       p.isHost = p.id === candidate.id;
@@ -426,18 +764,27 @@ export class GameEngine {
     const room = this.requireRoom(roomCode);
     const player = this.requirePlayer(room, playerId);
     if (!player.isHost) throw new Error('เฉพาะ Host เท่านั้นที่เปลี่ยนโหมดเกมได้');
-    if (room.phase !== 'LOBBY') throw new Error('เปลี่ยนโหมดได้เฉพาะตอนอยู่ในล็อบบี้เท่านั้น');
+    if (room.phase !== 'LOBBY')
+      throw new Error('เปลี่ยนโหมดได้เฉพาะตอนอยู่ในล็อบบี้เท่านั้น');
 
     room.mode = mode;
     this.addLog(
       room,
-      `⚙️ Host เปลี่ยนโหมดเป็น ${mode === 'NORMAL' ? 'โหมดปกติ (Normal)' : 'โหมดฮาร์ดคอร์ (Hardcore — ล้มละลาย 9 ใบ!)'}`,
+      `⚙️ Host เปลี่ยนโหมดเป็น ${
+        mode === 'NORMAL'
+          ? 'โหมดปกติ (Normal)'
+          : 'โหมดฮาร์ดคอร์ (Hardcore — ล้มละลาย 9 ใบ!)'
+      }`,
       'info'
     );
     this.onBroadcast(room.roomCode);
   }
 
-  public kickDisconnectedInLobby(roomCode: string, hostId: string, targetId: string): void {
+  public kickDisconnectedInLobby(
+    roomCode: string,
+    hostId: string,
+    targetId: string
+  ): void {
     const room = this.requireRoom(roomCode);
     const host = this.requirePlayer(room, hostId);
     if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้น');
@@ -447,14 +794,20 @@ export class GameEngine {
     if (room.phase === 'LOBBY') {
       room.players = room.players.filter((p) => p.id !== targetId);
       if (target.socketId) this.socketIndex.delete(target.socketId);
-      this.addLog(room, `🚫 Host เชิญ CEO ${target.name} ออกจากห้อง`, 'warning');
+      this.addLog(
+        room,
+        target.isBot
+          ? `🤖 Host นำ ${target.name} ออกจากโต๊ะ`
+          : `🚫 Host เชิญ CEO ${target.name} ออกจากห้อง`,
+        'warning'
+      );
       this.onBroadcast(room.roomCode);
       return;
     }
 
     if (room.phase === 'PLAYING' && !target.connected && target.alive) {
       this.forceEliminatePlayer(room, target, 'ขาดการเชื่อมต่อและถูก Host ตัดสิทธิ์');
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
     }
   }
 
@@ -464,16 +817,15 @@ export class GameEngine {
     if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้นที่เริ่มเกมได้');
     if (room.phase === 'PLAYING') throw new Error('เกมกำลังดำเนินอยู่แล้ว');
 
-    // Remove disconnected players if restarting from lobby/game over
-    room.players = room.players.filter((p) => p.connected);
+    room.players = room.players.filter((p) => p.connected || p.isBot);
     this.ensureConnectedHost(room);
 
     const n = room.players.length;
     if (n < 2 || n > 10) {
-      throw new Error('ต้องมี CEO ที่เชื่อมต่ออยู่ระหว่าง 2 ถึง 10 คนเพื่อเริ่มเกม');
+      throw new Error('ต้องมี CEO (รวมบอท) ระหว่าง 2 ถึง 10 คนเพื่อเริ่มเกม');
     }
 
-    this.clearActionWindowTimer(room);
+    this.clearAllTimers(room);
 
     // Exact 124-Card Setup
     const fullDeck = createFull124Deck();
@@ -489,14 +841,13 @@ export class GameEngine {
       p.alive = true;
       p.eliminatedAt = undefined;
       p.tycoonShieldCoins = [];
-      // Deal 4 cards from 104-card pool + 1 BAILOUT = 5 cards total
+      p.stats = createEmptyStats();
       const dealt = mainPool.splice(0, 4);
       const bailout = bailoutCards.pop();
       if (!bailout) throw new Error('Internal deck error: insufficient BAILOUT cards');
       p.hand = [...dealt, bailout];
     }
 
-    // Place 1 BAILOUT + Bankruptcy cards (N - 1 for Normal, or 9 for Hardcore) into remaining draw deck
     const deckBailout = bailoutCards.pop();
     const bankruptcyCount = room.mode === 'HARDCORE' ? 9 : n - 1;
     const selectedBankruptcies = bankruptcyCards.slice(0, bankruptcyCount);
@@ -523,19 +874,24 @@ export class GameEngine {
     room.pendingBankruptcyCard = null;
     room.winnerId = null;
     room.winnerName = null;
+    room.mvpAwards = [];
     room.lastBanner = null;
     room.logs = [];
+    room.botActionsThisTurn = 0;
+    room.botKnowsTopIsBankruptcy = false;
 
     const firstPlayer = room.players[crypto.randomInt(0, room.players.length)];
     room.currentTurnPlayerId = firstPlayer.id;
 
     this.addLog(
       room,
-      `🚀 เริ่มศึก The Great Bankruptcy! (${n} CEO | โหมด ${room.mode === 'NORMAL' ? 'ปกติ' : 'ฮาร์ดคอร์'} | ล้มละลาย ${bankruptcyCount} ใบในกอง)`,
+      `🚀 เริ่มศึก The Great Bankruptcy! (${n} CEO | โหมด ${
+        room.mode === 'NORMAL' ? 'ปกติ' : 'ฮาร์ดคอร์'
+      } | ล้มละลาย ${bankruptcyCount} ใบในกอง)`,
       'success'
     );
     this.addLog(room, `🎯 เทิร์นแรกเป็นของ CEO ${firstPlayer.name}`, 'action');
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   public returnToLobby(roomCode: string, hostId: string): void {
@@ -543,7 +899,7 @@ export class GameEngine {
     const host = this.requirePlayer(room, hostId);
     if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้น');
 
-    this.clearActionWindowTimer(room);
+    this.clearAllTimers(room);
     room.phase = 'LOBBY';
     room.turnSubPhase = 'ACTION';
     room.drawDeck = [];
@@ -559,18 +915,20 @@ export class GameEngine {
     room.pendingBankruptcyCard = null;
     room.winnerId = null;
     room.winnerName = null;
+    room.mvpAwards = [];
     room.lastBanner = null;
 
-    room.players = room.players.filter((p) => p.connected);
+    room.players = room.players.filter((p) => p.connected || p.isBot);
     for (const p of room.players) {
       p.alive = true;
       p.hand = [];
       p.tycoonShieldCoins = [];
       p.eliminatedAt = undefined;
+      p.stats = createEmptyStats();
     }
     this.ensureConnectedHost(room);
     this.addLog(room, `🔄 กลับเข้าสู่ห้องล็อบบี้เพื่อเตรียมรอบใหม่`, 'info');
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   public playCard(
@@ -599,6 +957,8 @@ export class GameEngine {
           throw new Error('ไม่สามารถขัดขวางการกระทำของตัวเองได้');
         }
         player.hand.splice(cardIdx, 1);
+        player.stats.skillsPlayed += 1;
+        player.stats.stopsPlayed += 1;
         room.discardPile.push(card);
         room.lastPlayedSkill = {
           cardType: 'STOP',
@@ -617,7 +977,7 @@ export class GameEngine {
         };
         this.pushToActionWindow(room, item);
         this.addLog(room, `✋ CEO ${player.name} แทรก "กูว่าไม่เวิร์คว่ะ"!`, 'warning');
-        this.onBroadcast(room.roomCode);
+        this.syncAndBroadcast(room);
         return;
       }
 
@@ -639,6 +999,8 @@ export class GameEngine {
         if (!newTarget.alive) throw new Error('เป้าหมายล้มละลายไปแล้ว');
 
         player.hand.splice(cardIdx, 1);
+        player.stats.skillsPlayed += 1;
+        player.stats.mirrorsPlayed += 1;
         room.discardPile.push(card);
         room.lastPlayedSkill = {
           cardType: 'MIRROR',
@@ -663,11 +1025,13 @@ export class GameEngine {
           `🪞 CEO ${player.name} ใช้ "กูไม่รับ" โยนผลโจมตีไปให้ CEO ${newTarget.name}!`,
           'warning'
         );
-        this.onBroadcast(room.roomCode);
+        this.syncAndBroadcast(room);
         return;
       }
 
-      throw new Error('ช่วง Action Window ลงแทรกได้เฉพาะ "กูว่าไม่เวิร์คว่ะ", "กูไม่รับ" หรือ "ยัดซอง 5 เหรียญ" เท่านั้น');
+      throw new Error(
+        'ช่วง Action Window ลงแทรกได้เฉพาะ "กูว่าไม่เวิร์คว่ะ", "กูไม่รับ" หรือ "ยัดซอง 5 เหรียญ" เท่านั้น'
+      );
     }
 
     // 2. Normal Turn Action Phase
@@ -678,19 +1042,20 @@ export class GameEngine {
       throw new Error('ยังไม่ถึงเทิร์นของคุณ');
     }
     if (!isSkillCard(card.type)) {
-      throw new Error('การ์ดใบนี้ไม่สามารถกดลงเล่นโดยตรงได้ (เหรียญใช้ในตลาดมืด, กองทุนใช้ตอนโดนล้มละลาย)');
+      throw new Error(
+        'การ์ดใบนี้ไม่สามารถกดลงเล่นโดยตรงได้ (เหรียญใช้ในตลาดมืด, กองทุนใช้ตอนโดนล้มละลาย)'
+      );
     }
     if (card.type === 'STOP' || card.type === 'MIRROR') {
       throw new Error(`การ์ด "${card.name}" ใช้ลงแทรกเฉพาะช่วง Action Window เท่านั้น`);
     }
 
-    // Determine effective skill (for MIMIC)
     let effectiveSkillType: SkillCardType | null = card.type;
     if (card.type === 'MIMIC') {
       const prev = room.lastPlayedSkill?.effectiveType ?? null;
       if (!prev || prev === 'STOP' || prev === 'MIRROR') {
-        // Discards with no effect per exact rule
         player.hand.splice(cardIdx, 1);
+        player.stats.skillsPlayed += 1;
         room.discardPile.push(card);
         room.lastPlayedSkill = {
           cardType: 'MIMIC',
@@ -699,23 +1064,23 @@ export class GameEngine {
         };
         this.addLog(
           room,
-          `🃏 CEO ${player.name} เล่น "ไอเดียมึงเป็นของกูแล้ว" แต่สกิลล่าสุด${prev ? ` (${CARD_DEFINITIONS[prev].name})` : 'ยังไม่มี'} ก๊อปปี้ไม่ได้ — ทิ้งการ์ดฟรี!`,
+          `🃏 CEO ${player.name} เล่น "ไอเดียมึงเป็นของกูแล้ว" แต่สกิลล่าสุด${
+            prev ? ` (${CARD_DEFINITIONS[prev].name})` : 'ยังไม่มี'
+          } ก๊อปปี้ไม่ได้ — ทิ้งการ์ดฟรี!`,
           'info'
         );
-        this.onBroadcast(room.roomCode);
+        this.syncAndBroadcast(room);
         return;
       }
       effectiveSkillType = prev;
     }
 
-    // Enforce +2 Draw Debt Restriction
     if (room.pendingDraws > 0 && BLOCKED_BY_DRAW_DEBT.has(effectiveSkillType)) {
       throw new Error(
         `ติดโทษจั่วสะสม +${room.pendingDraws} ห้ามใช้ "${CARD_DEFINITIONS[effectiveSkillType].name}" หนีโทษ! (ต้องจั่วให้ครบ หรือทบด้วย "โดน +2 กูไปดิ")`
       );
     }
 
-    // Validate Target if needed
     let resolvedTarget: ServerPlayer | null = null;
     if (TARGETED_SKILL_TYPES.has(effectiveSkillType)) {
       if (!targetId) throw new Error('กรุณาเลือกคู่แข่งเป้าหมาย');
@@ -729,14 +1094,13 @@ export class GameEngine {
       resolvedTarget = nextP;
     }
 
-    // Capture previous skill for DISCARD_ALL before overwriting lastPlayedSkill
     const discardTargetSkillType: SkillCardType | null =
       effectiveSkillType === 'DISCARD_ALL'
         ? room.lastPlayedSkill?.cardType ?? null
         : null;
 
-    // Remove card from hand & push to discard
     player.hand.splice(cardIdx, 1);
+    player.stats.skillsPlayed += 1;
     room.discardPile.push(card);
     room.lastPlayedSkill = {
       cardType: card.type,
@@ -777,7 +1141,7 @@ export class GameEngine {
 
     this.addLog(room, `⚡ ${label}`, 'action');
     this.openActionWindow(room, baseItem);
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   public playBlackMarket(
@@ -796,7 +1160,6 @@ export class GameEngine {
     const dealDef = BLACK_MARKET_DEALS.find((d) => d.id === dealType);
     if (!dealDef) throw new Error('ไม่พบดีลตลาดมืดนี้');
 
-    // Validate exact change coin cards
     const uniqueIds = new Set(coinCardIds);
     if (uniqueIds.size !== coinCardIds.length || coinCardIds.length === 0) {
       throw new Error('รายการเหรียญที่เลือกไม่ถูกต้อง');
@@ -819,7 +1182,6 @@ export class GameEngine {
       );
     }
 
-    // Case 1: BM_5_STOP (Out of turn during ACTION_WINDOW)
     if (dealType === 'BM_5_STOP') {
       if (room.turnSubPhase !== 'ACTION_WINDOW' || !room.actionWindow) {
         throw new Error('"ยัดซองสั่งเบรก (5 เหรียญ)" ใช้ได้เฉพาะช่วง Action Window เท่านั้น');
@@ -829,8 +1191,9 @@ export class GameEngine {
         throw new Error('ไม่สามารถยัดซองขัดขวางการกระทำของตัวเองได้');
       }
 
-      // Discard selected coins (do NOT overwrite lastPlayedSkill!)
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
+      player.stats.coinsSpent += dealDef.cost;
+      player.stats.stopsPlayed += 1;
       room.discardPile.push(...selectedCards);
 
       const item: ActionStackItem = {
@@ -841,12 +1204,15 @@ export class GameEngine {
         label: `${player.name} จ่าย 5 เหรียญ "ยัดซองสั่งเบรก"!`,
       };
       this.pushToActionWindow(room, item);
-      this.addLog(room, `💵 CEO ${player.name} จ่าย 5 เหรียญ "ยัดซองสั่งเบรก" ขัดขวาง!`, 'market');
-      this.onBroadcast(room.roomCode);
+      this.addLog(
+        room,
+        `💵 CEO ${player.name} จ่าย 5 เหรียญ "ยัดซองสั่งเบรก" ขัดขวาง!`,
+        'market'
+      );
+      this.syncAndBroadcast(room);
       return;
     }
 
-    // All other Black Market deals must be on own turn during ACTION
     if (room.turnSubPhase !== 'ACTION') {
       throw new Error('กรุณารอให้ขั้นตอนปัจจุบันเสร็จสิ้นก่อน');
     }
@@ -854,7 +1220,6 @@ export class GameEngine {
       throw new Error('ดีลนี้ซื้อได้เฉพาะในเทิร์นของคุณเท่านั้น');
     }
 
-    // Case 2: BM_4_STEAL (Retail Zone — interruptible)
     if (dealType === 'BM_4_STEAL') {
       if (!targetId) throw new Error('กรุณาเลือกคู่แข่งเป้าหมาย');
       if (targetId === player.id) throw new Error('ไม่สามารถฉกการ์ดตัวเองได้');
@@ -862,6 +1227,7 @@ export class GameEngine {
       if (!target.alive) throw new Error('เป้าหมายล้มละลายไปแล้ว');
 
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
+      player.stats.coinsSpent += dealDef.cost;
       room.discardPile.push(...selectedCards);
 
       const baseItem: ActionStackItem = {
@@ -875,17 +1241,16 @@ export class GameEngine {
       };
       this.addLog(room, `🕵️ ${baseItem.label}`, 'market');
       this.openActionWindow(room, baseItem);
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
 
-    // Zone 2: Tycoon Zone (> 5 Coins — UNSTOPPABLE, resolves immediately!)
     if (dealType === 'BM_10_SHIELD') {
       if (player.tycoonShieldCoins.length > 0) {
         throw new Error('คุณมี "กองทุนเจ้าสัว 10 เหรียญ" เปิดใช้งานบนโปรไฟล์อยู่แล้ว');
       }
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
-      // Coins move onto public profile (NOT discarded until used!)
+      player.stats.coinsSpent += dealDef.cost;
       player.tycoonShieldCoins = selectedCards;
 
       this.addLog(
@@ -893,12 +1258,13 @@ export class GameEngine {
         `👑 [โซนเจ้าสัว] CEO ${player.name} จ่าย 10 เหรียญตั้ง "กองทุนเจ้าสัว"! (โล่กันล้มละลาย 1 ครั้ง — ห้ามขัดขวาง!)`,
         'market'
       );
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
 
     if (dealType === 'BM_7_PEEK' || dealType === 'BM_9_LOCK') {
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
+      player.stats.coinsSpent += dealDef.cost;
       room.discardPile.push(...selectedCards);
 
       const canReorder = dealType === 'BM_9_LOCK';
@@ -909,7 +1275,7 @@ export class GameEngine {
         'market'
       );
       this.enterSeeFuture(room, player, canReorder, label);
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
   }
@@ -926,9 +1292,8 @@ export class GameEngine {
 
     room.actionWindow.passedPlayerIds.add(player.id);
 
-    // Resolve early if every other alive connected player has passed
     const eligibleResponders = this.getAlivePlayers(room).filter(
-      (p) => p.id !== top.actorId && p.connected
+      (p) => p.id !== top.actorId && (p.connected || p.isBot)
     );
     const allPassed = eligibleResponders.every((p) =>
       room.actionWindow!.passedPlayerIds.has(p.id)
@@ -937,17 +1302,18 @@ export class GameEngine {
     if (allPassed) {
       this.resolveActionWindow(room.roomCode);
     } else {
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
     }
   }
 
   private openActionWindow(room: RoomState, baseItem: ActionStackItem): void {
     this.clearActionWindowTimer(room);
+    const dur = this.getActionWindowDurationMs(room);
     room.turnSubPhase = 'ACTION_WINDOW';
     room.actionWindow = {
       stack: [baseItem],
-      expiresAt: Date.now() + this.actionWindowMs,
-      durationMs: this.actionWindowMs,
+      expiresAt: Date.now() + dur,
+      durationMs: dur,
       passedPlayerIds: new Set<string>(),
       timer: null,
     };
@@ -957,21 +1323,23 @@ export class GameEngine {
   private pushToActionWindow(room: RoomState, item: ActionStackItem): void {
     if (!room.actionWindow) return;
     this.clearActionWindowTimer(room);
+    const dur = this.getActionWindowDurationMs(room);
     room.actionWindow.stack.push(item);
     room.actionWindow.passedPlayerIds.clear();
-    room.actionWindow.expiresAt = Date.now() + this.actionWindowMs;
+    room.actionWindow.durationMs = dur;
+    room.actionWindow.expiresAt = Date.now() + dur;
     this.scheduleActionWindowTimer(room);
   }
 
   private scheduleActionWindowTimer(room: RoomState): void {
     if (!room.actionWindow) return;
     const code = room.roomCode;
+    const dur = room.actionWindow.durationMs;
     room.actionWindow.timer = setTimeout(() => {
       this.resolveActionWindow(code);
-    }, this.actionWindowMs);
+    }, dur);
   }
 
-  /** Exposed primarily for deterministic testing and internal timer trigger */
   public resolveActionWindow(roomCode: string): void {
     const room = this.rooms.get(roomCode.toUpperCase());
     if (!room || room.turnSubPhase !== 'ACTION_WINDOW' || !room.actionWindow) return;
@@ -986,29 +1354,28 @@ export class GameEngine {
     if (evalRes.isBaseCanceled) {
       this.addLog(room, `🚫 ถูกขัดขวางสำเร็จ! "${base.label}" ถูกยกเลิก`, 'warning');
       room.turnSubPhase = 'ACTION';
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
 
     const actor = this.getPlayer(room, base.actorId);
     if (!actor || !actor.alive) {
       room.turnSubPhase = 'ACTION';
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
 
-    // Check if BM_4_STEAL
     if (base.kind === 'BM_4_STEAL') {
       this.executeSteal(room, actor, evalRes.effectiveTargetId, 'นักสืบแอบฉก');
       room.turnSubPhase = 'ACTION';
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
 
     const skill = base.effectiveSkillType;
     if (!skill) {
       room.turnSubPhase = 'ACTION';
-      this.onBroadcast(room.roomCode);
+      this.syncAndBroadcast(room);
       return;
     }
 
@@ -1057,6 +1424,7 @@ export class GameEngine {
 
       case 'SHUFFLE': {
         shuffleInPlace(room.drawDeck);
+        room.botKnowsTopIsBankruptcy = false;
         this.addLog(room, `🔀 กองจั่วถูกสับใหม่ทั้งหมดเรียบร้อย!`, 'action');
         room.turnSubPhase = 'ACTION';
         break;
@@ -1119,6 +1487,8 @@ export class GameEngine {
         room.pendingDraws = newDebt;
         if (target && target.alive) {
           room.currentTurnPlayerId = target.id;
+          room.botActionsThisTurn = 0;
+          room.botKnowsTopIsBankruptcy = false;
           this.addLog(
             room,
             `🔥 CEO ${target.name} รับโทษ +2! ต้องจั่วสะสมทั้งหมด ${newDebt} ใบ (หรือทบ +2 ต่อไป!)`,
@@ -1148,7 +1518,9 @@ export class GameEngine {
           room.direction = (room.direction * -1) as 1 | -1;
           this.addLog(
             room,
-            `🔄 เปลี่ยนทิศทางการวนเป็น ${room.direction === 1 ? 'ตามเข็มนาฬิกา (→)' : 'ทวนเข็มนาฬิกา (←)'} และจบเทิร์นทันที!`,
+            `🔄 เปลี่ยนทิศทางการวนเป็น ${
+              room.direction === 1 ? 'ตามเข็มนาฬิกา (→)' : 'ทวนเข็มนาฬิกา (←)'
+            } และจบเทิร์นทันที!`,
             'action'
           );
           this.advanceTurn(room);
@@ -1168,7 +1540,7 @@ export class GameEngine {
       }
     }
 
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   private executeSteal(
@@ -1190,11 +1562,7 @@ export class GameEngine {
     }
 
     if (target.hand.length === 0) {
-      this.addLog(
-        room,
-        `🤷 CEO ${target.name} ไม่มีการ์ดเหลือในมือให้ฉก!`,
-        'info'
-      );
+      this.addLog(room, `🤷 CEO ${target.name} ไม่มีการ์ดเหลือในมือให้ฉก!`, 'info');
       return;
     }
 
@@ -1276,7 +1644,7 @@ export class GameEngine {
 
     room.seeFuture = null;
     room.turnSubPhase = 'ACTION';
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   public respondFavor(roomCode: string, playerId: string, cardId: string): void {
@@ -1305,7 +1673,7 @@ export class GameEngine {
 
     room.pendingFavor = null;
     room.turnSubPhase = 'ACTION';
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   public drawCard(roomCode: string, playerId: string): void {
@@ -1322,10 +1690,14 @@ export class GameEngine {
     if (!player.alive) throw new Error('บริษัทของคุณล้มละลายไปแล้ว');
 
     this.executeDraw(room, player, false);
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
-  private executeDraw(room: RoomState, player: ServerPlayer, fromBottom: boolean): void {
+  private executeDraw(
+    room: RoomState,
+    player: ServerPlayer,
+    fromBottom: boolean
+  ): void {
     if (room.drawDeck.length === 0) {
       this.addLog(room, `📭 กองจั่วหมดแล้ว! ข้ามไปเทิร์นถัดไป`, 'warning');
       room.pendingDraws = 0;
@@ -1334,6 +1706,7 @@ export class GameEngine {
     }
 
     const drawn = fromBottom ? room.drawDeck.pop()! : room.drawDeck.shift()!;
+    player.stats.cardsDrawn += 1;
     if (room.pendingDraws > 0) {
       room.pendingDraws -= 1;
     }
@@ -1359,12 +1732,10 @@ export class GameEngine {
         return;
       }
 
-      // No shield -> Eliminated immediately!
       this.eliminateByBankruptcy(room, player, drawn);
       return;
     }
 
-    // Normal card drawn
     player.hand.push(drawn);
     this.addLog(
       room,
@@ -1422,6 +1793,8 @@ export class GameEngine {
       );
     }
 
+    player.stats.bankruptciesDefused += 1;
+
     room.lastBanner = {
       id: makeId('bnr'),
       playerId: player.id,
@@ -1439,7 +1812,7 @@ export class GameEngine {
       deckSize: room.drawDeck.length,
     };
 
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   public reinsertBankruptcy(
@@ -1492,7 +1865,7 @@ export class GameEngine {
       this.advanceTurn(room);
     }
 
-    this.onBroadcast(room.roomCode);
+    this.syncAndBroadcast(room);
   }
 
   private eliminateByBankruptcy(
@@ -1502,14 +1875,12 @@ export class GameEngine {
   ): void {
     player.alive = false;
     player.eliminatedAt = Date.now();
-    // Discard all player's hand cards (and any coins)
     room.discardPile.push(...player.hand);
     player.hand = [];
     if (player.tycoonShieldCoins.length > 0) {
       room.discardPile.push(...player.tycoonShieldCoins);
       player.tycoonShieldCoins = [];
     }
-    // The bankruptcyCard is removed from the game (not put in drawDeck or discardPile)
     room.pendingDraws = 0;
 
     room.lastBanner = {
@@ -1525,6 +1896,26 @@ export class GameEngine {
       `💥 ล้มละลาย! บริษัทของ CEO ${player.name} ถูกปิดกิจการและตกรอบทันที!`,
       'danger'
     );
+
+    // Trigger occasional cheeky bot reaction on elimination
+    const aliveBots = this.getAlivePlayers(room).filter((p) => p.isBot);
+    if (aliveBots.length > 0 && crypto.randomInt(0, 100) < 60) {
+      const bot = aliveBots[crypto.randomInt(0, aliveBots.length)];
+      const taunt = QUICK_TAUNTS[0]; // 💸 ล้มละลายไปซะ!
+      setTimeout(() => {
+        if (this.rooms.has(room.roomCode)) {
+          this.onReaction?.(room.roomCode, {
+            id: makeId('rxn'),
+            playerId: bot.id,
+            playerName: bot.name,
+            avatarId: bot.avatarId,
+            emoji: taunt.emoji,
+            phrase: taunt.phrase,
+            timestamp: Date.now(),
+          });
+        }
+      }, 600);
+    }
 
     if (!this.checkVictory(room)) {
       this.advanceTurn(room);
@@ -1547,12 +1938,14 @@ export class GameEngine {
 
     this.addLog(room, `💀 CEO ${player.name} ถูกตัดสิทธิ์ (${reason})`, 'danger');
 
-    // Clean up any pending sub-phase held by this player
     if (room.seeFuture?.playerId === player.id) {
       room.seeFuture = null;
       room.turnSubPhase = 'ACTION';
     }
-    if (room.pendingFavor?.targetId === player.id || room.pendingFavor?.requesterId === player.id) {
+    if (
+      room.pendingFavor?.targetId === player.id ||
+      room.pendingFavor?.requesterId === player.id
+    ) {
       room.pendingFavor = null;
       room.turnSubPhase = 'ACTION';
     }
@@ -1563,7 +1956,6 @@ export class GameEngine {
     }
     if (room.pendingReinsert?.playerId === player.id) {
       if (room.pendingBankruptcyCard) {
-        // Put bankruptcy back at a random position so deck remains balanced
         const idx = crypto.randomInt(0, room.drawDeck.length + 1);
         room.drawDeck.splice(idx, 0, room.pendingBankruptcyCard);
       }
@@ -1582,10 +1974,98 @@ export class GameEngine {
     }
   }
 
+  private computeMvpAwards(room: RoomState): MvpAward[] {
+    const awards: MvpAward[] = [];
+    const pickBest = (selector: (p: ServerPlayer) => number, minVal: number) => {
+      let best: ServerPlayer | null = null;
+      let bestVal = minVal - 1;
+      for (const p of room.players) {
+        const v = selector(p);
+        if (v > bestVal) {
+          bestVal = v;
+          best = p;
+        }
+      }
+      return best && bestVal >= minVal ? { player: best, val: bestVal } : null;
+    };
+
+    const stopKing = pickBest((p) => p.stats.stopsPlayed, 1);
+    if (stopKing) {
+      awards.push({
+        id: 'stop_king',
+        title: 'เจ้าพ่อสายขัด',
+        subtitle: 'Executive Veto King',
+        emoji: '🛑',
+        playerId: stopKing.player.id,
+        playerName: stopKing.player.name,
+        avatarId: stopKing.player.avatarId,
+        valueLabel: `ขัดขวาง ${stopKing.val} ครั้ง`,
+      });
+    }
+
+    const marketKing = pickBest((p) => p.stats.coinsSpent, 4);
+    if (marketKing) {
+      awards.push({
+        id: 'market_king',
+        title: 'ราชาตลาดมืด',
+        subtitle: 'Black Market Tycoon',
+        emoji: '🏪',
+        playerId: marketKing.player.id,
+        playerName: marketKing.player.name,
+        avatarId: marketKing.player.avatarId,
+        valueLabel: `เปย์ไป ${marketKing.val} เหรียญ`,
+      });
+    }
+
+    const mirrorKing = pickBest((p) => p.stats.mirrorsPlayed, 1);
+    if (mirrorKing) {
+      awards.push({
+        id: 'mirror_king',
+        title: 'เทพเจ้าสายโยน',
+        subtitle: 'Master Deflector',
+        emoji: '🪞',
+        playerId: mirrorKing.player.id,
+        playerName: mirrorKing.player.name,
+        avatarId: mirrorKing.player.avatarId,
+        valueLabel: `โยนต่อ ${mirrorKing.val} ครั้ง`,
+      });
+    }
+
+    const survivor = pickBest((p) => p.stats.bankruptciesDefused, 1);
+    if (survivor) {
+      awards.push({
+        id: 'cat_lives',
+        title: 'แมวเก้าชีวิต',
+        subtitle: 'Crisis Survivor',
+        emoji: '🍀',
+        playerId: survivor.player.id,
+        playerName: survivor.player.name,
+        avatarId: survivor.player.avatarId,
+        valueLabel: `รอดล้มละลาย ${survivor.val} ครั้ง`,
+      });
+    }
+
+    const menace = pickBest((p) => p.stats.skillsPlayed, 2);
+    if (menace && awards.length < 4) {
+      awards.push({
+        id: 'skill_menace',
+        title: 'จอมป่วนบอร์ดบริหาร',
+        subtitle: 'Boardroom Menace',
+        emoji: '⚡',
+        playerId: menace.player.id,
+        playerName: menace.player.name,
+        avatarId: menace.player.avatarId,
+        valueLabel: `ลงสกิล ${menace.val} ใบ`,
+      });
+    }
+
+    return awards.slice(0, 4);
+  }
+
   private checkVictory(room: RoomState): boolean {
     const alive = this.getAlivePlayers(room);
     if (alive.length <= 1) {
-      this.clearActionWindowTimer(room);
+      this.clearAllTimers(room);
       room.actionWindow = null;
       room.seeFuture = null;
       room.pendingFavor = null;
@@ -1598,6 +2078,7 @@ export class GameEngine {
       const winner = alive[0] ?? null;
       room.winnerId = winner?.id ?? null;
       room.winnerName = winner?.name ?? null;
+      room.mvpAwards = this.computeMvpAwards(room);
 
       if (winner) {
         this.addLog(
@@ -1619,8 +2100,310 @@ export class GameEngine {
 
     room.currentTurnPlayerId = next?.id ?? null;
     room.turnSubPhase = 'ACTION';
+    room.botActionsThisTurn = 0;
+    room.botKnowsTopIsBankruptcy = false;
     if (next) {
       this.addLog(room, `🎯 ถึงเทิร์นของ CEO ${next.name}`, 'info');
+    }
+  }
+
+  // ==================== AI BOT ENGINE ====================
+
+  private pickLeastValuableCard(hand: Card[]): Card | null {
+    if (hand.length === 0) return null;
+    const priority: Record<string, number> = {
+      COIN_1: 1,
+      COIN_2: 2,
+      SHUFFLE: 3,
+      BOTTOM_DRAW: 4,
+      REVERSE: 5,
+      SKIP: 6,
+      COIN_3: 7,
+      FAVOR: 8,
+      STEAL: 9,
+      SEE_FUTURE: 10,
+      DISCARD_ALL: 11,
+      MIMIC: 12,
+      DRAW_TWO: 13,
+      MIRROR: 14,
+      STOP: 15,
+      BAILOUT: 99,
+    };
+    return [...hand].sort(
+      (a, b) => (priority[a.type] ?? 50) - (priority[b.type] ?? 50)
+    )[0];
+  }
+
+  private scheduleBotStep(room: RoomState): void {
+    this.clearBotTimer(room);
+    if (room.phase !== 'PLAYING') return;
+
+    const code = room.roomCode;
+
+    // 1. Action Window: find first alive bot that hasn't passed and isn't top actor
+    if (room.turnSubPhase === 'ACTION_WINDOW' && room.actionWindow) {
+      const top = room.actionWindow.stack[room.actionWindow.stack.length - 1];
+      const bot = this.getAlivePlayers(room).find(
+        (p) =>
+          p.isBot &&
+          p.id !== top.actorId &&
+          !room.actionWindow!.passedPlayerIds.has(p.id)
+      );
+      if (!bot) return;
+
+      const delay = crypto.randomInt(650, 1200);
+      room.botTimer = setTimeout(() => {
+        this.runBotActionWindowDecision(code, bot.id);
+      }, delay);
+      return;
+    }
+
+    // 2. Blocking sub-phases (Defuse, Reinsert, Favor, See Future, Action)
+    const blockerId = this.getBlockingPlayerId(room);
+    if (!blockerId) return;
+    const bot = this.getPlayer(room, blockerId);
+    if (!bot || !bot.isBot || !bot.alive) return;
+
+    const delay = crypto.randomInt(750, 1250);
+    room.botTimer = setTimeout(() => {
+      this.runBotTurnDecision(code, bot.id);
+    }, delay);
+  }
+
+  private runBotActionWindowDecision(roomCode: string, botId: string): void {
+    const room = this.rooms.get(roomCode);
+    if (!room || room.phase !== 'PLAYING' || room.turnSubPhase !== 'ACTION_WINDOW' || !room.actionWindow) {
+      return;
+    }
+    const bot = this.getPlayer(room, botId);
+    if (!bot || !bot.alive) return;
+
+    const evalRes = evaluateActionStack(room.actionWindow.stack);
+    const base = room.actionWindow.stack[0];
+    const isTargeted = !evalRes.isBaseCanceled && evalRes.effectiveTargetId === bot.id;
+
+    try {
+      // Priority 1: If targeted by mirrorable attack and bot holds MIRROR -> deflect!
+      if (isTargeted && evalRes.isMirrorable) {
+        const mirrorCard = bot.hand.find((c) => c.type === 'MIRROR');
+        if (mirrorCard && crypto.randomInt(0, 100) < 82) {
+          const opponents = this.getAlivePlayers(room).filter((p) => p.id !== bot.id);
+          if (opponents.length > 0) {
+            // Prefer bouncing back to attacker or richest player
+            const attacker = opponents.find((o) => o.id === base.actorId);
+            const target =
+              attacker && crypto.randomInt(0, 100) < 60
+                ? attacker
+                : opponents[crypto.randomInt(0, opponents.length)];
+            this.playCard(roomCode, bot.id, mirrorCard.id, target.id);
+            return;
+          }
+        }
+      }
+
+      // Priority 2: If targeted by DRAW_TWO/STEAL/FAVOR or DISCARD_ALL hurts bot -> STOP or 5-coin Bribe
+      const discardHurtsBot =
+        base.effectiveSkillType === 'DISCARD_ALL' &&
+        base.discardTargetSkillType != null &&
+        bot.hand.some((c) => c.type === base.discardTargetSkillType);
+
+      if (!evalRes.isBaseCanceled && (isTargeted || discardHurtsBot)) {
+        const stopCard = bot.hand.find((c) => c.type === 'STOP');
+        if (stopCard && crypto.randomInt(0, 100) < 65) {
+          this.playCard(roomCode, bot.id, stopCard.id);
+          return;
+        }
+        const bribe5 = findExactCoinSubset(bot.hand, 5);
+        if (
+          bribe5 &&
+          base.effectiveSkillType === 'DRAW_TWO' &&
+          crypto.randomInt(0, 100) < 55
+        ) {
+          this.playBlackMarket(roomCode, bot.id, 'BM_5_STOP', bribe5);
+          return;
+        }
+      }
+
+      // Otherwise pass cleanly
+      this.passActionWindow(roomCode, bot.id);
+    } catch {
+      try {
+        this.passActionWindow(roomCode, bot.id);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private runBotTurnDecision(roomCode: string, botId: string): void {
+    const room = this.rooms.get(roomCode);
+    if (!room || room.phase !== 'PLAYING') return;
+    const bot = this.getPlayer(room, botId);
+    if (!bot || !bot.alive) return;
+
+    try {
+      // Defuse
+      if (room.turnSubPhase === 'RESOLVING_DEFUSE' && room.pendingDefuse?.playerId === bot.id) {
+        const shield = room.pendingDefuse.hasTycoonShield ? 'TYCOON_SHIELD' : 'BAILOUT';
+        this.chooseDefuse(roomCode, bot.id, shield);
+        return;
+      }
+
+      // Reinsert
+      if (room.turnSubPhase === 'RESOLVING_REINSERT' && room.pendingReinsert?.playerId === bot.id) {
+        const roll = crypto.randomInt(0, 100);
+        const pos =
+          roll < 45
+            ? 0 // Evil trap right on top!
+            : roll < 70
+              ? Math.min(1, room.drawDeck.length)
+              : 'RANDOM';
+        this.reinsertBankruptcy(roomCode, bot.id, pos);
+        return;
+      }
+
+      // Favor
+      if (room.turnSubPhase === 'RESOLVING_FAVOR' && room.pendingFavor?.targetId === bot.id) {
+        const least = this.pickLeastValuableCard(bot.hand);
+        if (least) this.respondFavor(roomCode, bot.id, least.id);
+        return;
+      }
+
+      // See Future
+      if (room.turnSubPhase === 'RESOLVING_SEE_FUTURE' && room.seeFuture?.playerId === bot.id) {
+        const cards = [...room.seeFuture.cards];
+        if (room.seeFuture.canReorder && cards.length >= 2) {
+          const hasEscape = bot.hand.some((c) =>
+            ['SKIP', 'REVERSE', 'DRAW_TWO', 'BOTTOM_DRAW'].includes(c.type)
+          );
+          const bankIdx = cards.findIndex((c) => c.type === 'BANKRUPTCY');
+          if (bankIdx !== -1) {
+            const [bCard] = cards.splice(bankIdx, 1);
+            if (hasEscape && room.pendingDraws === 0) {
+              // Put Bankruptcy right on top for the next CEO!
+              cards.unshift(bCard);
+              room.botKnowsTopIsBankruptcy = true;
+            } else {
+              // Put Bankruptcy at index 1 so bot draws safe card 0, next CEO hits Bankruptcy!
+              cards.splice(1, 0, bCard);
+              room.botKnowsTopIsBankruptcy = false;
+            }
+          }
+          this.finishSeeFuture(roomCode, bot.id, cards.map((c) => c.id));
+        } else {
+          room.botKnowsTopIsBankruptcy = cards[0]?.type === 'BANKRUPTCY';
+          this.finishSeeFuture(roomCode, bot.id);
+        }
+        return;
+      }
+
+      // Main ACTION phase
+      if (room.turnSubPhase !== 'ACTION' || room.currentTurnPlayerId !== bot.id) {
+        return;
+      }
+
+      const aliveOpponents = this.getAlivePlayers(room).filter((p) => p.id !== bot.id);
+      const richOpponents = aliveOpponents.filter((p) => p.hand.length > 0);
+
+      // Facing +2 Draw Debt
+      if (room.pendingDraws > 0) {
+        const d2 = bot.hand.find((c) => c.type === 'DRAW_TWO');
+        if (d2) {
+          this.playCard(roomCode, bot.id, d2.id);
+          return;
+        }
+        const mimic = bot.hand.find((c) => c.type === 'MIMIC');
+        if (mimic && room.lastPlayedSkill?.effectiveType === 'DRAW_TWO') {
+          this.playCard(roomCode, bot.id, mimic.id);
+          return;
+        }
+        this.drawCard(roomCode, bot.id);
+        return;
+      }
+
+      // Cap bot actions per turn so it feels natural and never loops
+      if (room.botActionsThisTurn < 2) {
+        // 1. Buy 10-Coin Tycoon Shield if possible!
+        if (bot.tycoonShieldCoins.length === 0) {
+          const coins10 = findExactCoinSubset(bot.hand, 10);
+          if (coins10) {
+            room.botActionsThisTurn += 1;
+            this.playBlackMarket(roomCode, bot.id, 'BM_10_SHIELD', coins10);
+            return;
+          }
+        }
+
+        // 2. If bot knows top is BANKRUPTCY -> escape or shuffle!
+        if (room.botKnowsTopIsBankruptcy) {
+          const escapeCard = bot.hand.find((c) =>
+            ['DRAW_TWO', 'SKIP', 'REVERSE', 'BOTTOM_DRAW', 'SHUFFLE'].includes(c.type)
+          );
+          if (escapeCard) {
+            room.botActionsThisTurn += 1;
+            this.playCard(roomCode, bot.id, escapeCard.id);
+            return;
+          }
+        }
+
+        // 3. Peek with SEE_FUTURE (first action of turn)
+        const seeCard = bot.hand.find((c) => c.type === 'SEE_FUTURE');
+        if (seeCard && room.botActionsThisTurn === 0 && crypto.randomInt(0, 100) < 70) {
+          room.botActionsThisTurn += 1;
+          this.playCard(roomCode, bot.id, seeCard.id);
+          return;
+        }
+
+        // 4. Offensive skills (STEAL, FAVOR, BM_4_STEAL, DISCARD_ALL)
+        if (crypto.randomInt(0, 100) < 55) {
+          const stealCard = bot.hand.find((c) => c.type === 'STEAL');
+          if (stealCard && richOpponents.length > 0) {
+            const target = richOpponents[crypto.randomInt(0, richOpponents.length)];
+            room.botActionsThisTurn += 1;
+            this.playCard(roomCode, bot.id, stealCard.id, target.id);
+            return;
+          }
+
+          const favorCard = bot.hand.find((c) => c.type === 'FAVOR');
+          if (favorCard && richOpponents.length > 0) {
+            const target = richOpponents[crypto.randomInt(0, richOpponents.length)];
+            room.botActionsThisTurn += 1;
+            this.playCard(roomCode, bot.id, favorCard.id, target.id);
+            return;
+          }
+
+          const coins4 = findExactCoinSubset(bot.hand, 4);
+          if (coins4 && richOpponents.length > 0 && crypto.randomInt(0, 100) < 40) {
+            const target = richOpponents[crypto.randomInt(0, richOpponents.length)];
+            room.botActionsThisTurn += 1;
+            this.playBlackMarket(roomCode, bot.id, 'BM_4_STEAL', coins4, target.id);
+            return;
+          }
+        }
+
+        // 5. Turn-ending attack/escape cards when deck is getting tense
+        const dangerRatio = room.drawDeck.length <= 20 ? 65 : 30;
+        if (crypto.randomInt(0, 100) < dangerRatio) {
+          const endCard = bot.hand.find((c) =>
+            ['DRAW_TWO', 'SKIP', 'REVERSE', 'BOTTOM_DRAW'].includes(c.type)
+          );
+          if (endCard) {
+            room.botActionsThisTurn += 1;
+            this.playCard(roomCode, bot.id, endCard.id);
+            return;
+          }
+        }
+      }
+
+      // Default: Draw 1 card to end turn
+      this.drawCard(roomCode, bot.id);
+    } catch {
+      try {
+        if (room.turnSubPhase === 'ACTION' && room.currentTurnPlayerId === bot.id) {
+          this.drawCard(roomCode, bot.id);
+        }
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -1636,11 +2419,10 @@ export class GameEngine {
     return p;
   }
 
-  /**
-   * Builds a strictly Anti-Cheat client projection for a specific player.
-   * NEVER leaks draw deck order or any opponent's hand contents!
-   */
-  public getClientState(roomCode: string, viewerPlayerId: string): ClientGameState | null {
+  public getClientState(
+    roomCode: string,
+    viewerPlayerId: string
+  ): ClientGameState | null {
     const room = this.rooms.get(roomCode.toUpperCase());
     if (!room) return null;
 
@@ -1650,12 +2432,15 @@ export class GameEngine {
     const publicPlayers: PublicPlayer[] = room.players.map((p) => ({
       id: p.id,
       name: p.name,
+      avatarId: p.avatarId,
       isHost: p.isHost,
+      isBot: p.isBot,
       alive: p.alive,
       connected: p.connected,
       handCount: p.hand.length,
       hasTycoonShield: p.tycoonShieldCoins.length > 0,
       eliminatedAt: p.eliminatedAt,
+      stats: p.stats,
     }));
 
     let actionWindowPublic: ActionWindowPublicState | null = null;
@@ -1673,7 +2458,6 @@ export class GameEngine {
       };
     }
 
-    // Only send the top-3 peeked cards to the player who is peeking!
     const seeFutureForViewer =
       room.seeFuture && room.seeFuture.playerId === viewerPlayerId
         ? room.seeFuture
@@ -1683,6 +2467,7 @@ export class GameEngine {
       roomCode: room.roomCode,
       phase: room.phase,
       mode: room.mode,
+      settings: room.settings,
       turnSubPhase: room.turnSubPhase,
       players: publicPlayers,
       myId: viewer.id,
@@ -1695,6 +2480,7 @@ export class GameEngine {
       discardPileCount: room.discardPile.length,
       lastPlayedSkill: room.lastPlayedSkill,
       currentTurnPlayerId: room.currentTurnPlayerId,
+      turnExpiresAt: room.turnExpiresAt,
       direction: room.direction,
       pendingDraws: room.pendingDraws,
       actionWindow: actionWindowPublic,
@@ -1704,7 +2490,9 @@ export class GameEngine {
       pendingReinsert: room.pendingReinsert,
       winnerId: room.winnerId,
       winnerName: room.winnerName,
+      mvpAwards: room.mvpAwards,
       logs: room.logs,
+      chatMessages: room.chatMessages,
       lastBanner: room.lastBanner,
       serverTime: Date.now(),
     };

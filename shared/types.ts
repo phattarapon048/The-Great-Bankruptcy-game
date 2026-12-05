@@ -82,6 +82,51 @@ export interface CardDefinition {
   coinValue?: number;
 }
 
+export interface RoomSettings {
+  actionWindowSec: 3 | 5 | 8;
+  /** 0 = disabled, otherwise 30 / 45 / 60 seconds */
+  turnTimeoutSec: 0 | 30 | 45 | 60;
+}
+
+export interface PlayerStats {
+  skillsPlayed: number;
+  stopsPlayed: number;
+  mirrorsPlayed: number;
+  coinsSpent: number;
+  bankruptciesDefused: number;
+  cardsDrawn: number;
+}
+
+export interface MvpAward {
+  id: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  playerId: string;
+  playerName: string;
+  avatarId: string;
+  valueLabel: string;
+}
+
+export interface TableReaction {
+  id: string;
+  playerId: string;
+  playerName: string;
+  avatarId: string;
+  emoji: string;
+  phrase?: string;
+  timestamp: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  avatarId: string;
+  text: string;
+  timestamp: number;
+}
+
 export interface LastPlayedSkill {
   cardType: SkillCardType;
   effectiveType: SkillCardType | null;
@@ -100,19 +145,13 @@ export interface ActionStackItem {
   kind: StackActionKind;
   actorId: string;
   actorName: string;
-  /** For SKILL items */
   skillType?: SkillCardType;
-  /** Resolved skill type (for MIMIC, this is what it mimics; otherwise same as skillType) */
   effectiveSkillType?: SkillCardType | null;
-  /** For DISCARD_ALL, captures the skill type played right before it */
   discardTargetSkillType?: SkillCardType | null;
-  /** For single-target skills / BM_4_STEAL / DRAW_TWO */
   targetId?: string;
   targetName?: string;
-  /** For MIRROR: new redirected target */
   newTargetId?: string;
   newTargetName?: string;
-  /** Human-readable Thai summary */
   label: string;
 }
 
@@ -121,24 +160,24 @@ export interface ActionWindowPublicState {
   expiresAt: number;
   durationMs: number;
   passedPlayerIds: string[];
-  /** Computed preview: whether base action is currently canceled by odd STOP chain */
   isCurrentlyCanceled: boolean;
-  /** Computed preview: who will currently be hit if mirrorable */
   currentEffectiveTargetId: string | null;
   currentEffectiveTargetName: string | null;
-  /** Whether the base action can be mirrored */
   isMirrorable: boolean;
 }
 
 export interface PublicPlayer {
   id: string;
   name: string;
+  avatarId: string;
   isHost: boolean;
+  isBot: boolean;
   alive: boolean;
   connected: boolean;
   handCount: number;
   hasTycoonShield: boolean;
   eliminatedAt?: number;
+  stats: PlayerStats;
 }
 
 export interface GameLogEntry {
@@ -188,6 +227,7 @@ export interface ClientGameState {
   roomCode: string;
   phase: RoomPhase;
   mode: GameMode;
+  settings: RoomSettings;
   turnSubPhase: TurnSubPhase;
   players: PublicPlayer[];
   myId: string;
@@ -197,18 +237,19 @@ export interface ClientGameState {
   discardPileCount: number;
   lastPlayedSkill: LastPlayedSkill | null;
   currentTurnPlayerId: string | null;
+  turnExpiresAt: number | null;
   direction: 1 | -1;
   pendingDraws: number;
   actionWindow: ActionWindowPublicState | null;
-  /** Only populated for the active player inspecting top 3 cards */
   seeFuture: PendingSeeFutureState | null;
-  /** Public summary of who is peeking / choosing favor / defusing */
   pendingFavor: PendingFavorState | null;
   pendingDefuse: PendingDefuseState | null;
   pendingReinsert: PendingReinsertState | null;
   winnerId: string | null;
   winnerName: string | null;
+  mvpAwards: MvpAward[];
   logs: GameLogEntry[];
+  chatMessages: ChatMessage[];
   lastBanner: BankruptcyBanner | null;
   serverTime: number;
 }

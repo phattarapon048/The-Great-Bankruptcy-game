@@ -5,6 +5,8 @@ import {
   ClientGameState,
   GameMode,
   JoinRoomResult,
+  RoomSettings,
+  TableReaction,
 } from '../../shared/types';
 import {
   clearSession,
@@ -13,6 +15,7 @@ import {
   saveSession,
   socket,
 } from './socket';
+import { sound } from './sound';
 import { Lobby } from './components/Lobby';
 import { GameTable } from './components/GameTable';
 import { WinnerScreen } from './components/WinnerScreen';
@@ -22,6 +25,7 @@ export const App: React.FC = () => {
   const [connected, setConnected] = useState<boolean>(socket.connected);
   const [gameState, setGameState] = useState<ClientGameState | null>(null);
   const [serverTimeOffset, setServerTimeOffset] = useState<number>(0);
+  const [floatingReactions, setFloatingReactions] = useState<TableReaction[]>([]);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,7 +36,6 @@ export const App: React.FC = () => {
     toastTimerRef.current = setTimeout(() => setErrorToast(null), 4000);
   }, []);
 
-  // Socket lifecycle & automatic session reconnect
   useEffect(() => {
     const attemptReconnect = async () => {
       const saved = loadSession();
@@ -61,9 +64,18 @@ export const App: React.FC = () => {
       setGameState(state);
     };
 
+    const onReaction = (reaction: TableReaction) => {
+      sound.playReaction();
+      setFloatingReactions((prev) => [...prev.slice(-4), reaction]);
+      setTimeout(() => {
+        setFloatingReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+      }, 3300);
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('game:state', onGameState);
+    socket.on('table:reaction', onReaction);
 
     if (socket.connected) {
       void attemptReconnect();
@@ -73,11 +85,15 @@ export const App: React.FC = () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('game:state', onGameState);
+      socket.off('table:reaction', onReaction);
     };
   }, []);
 
-  const handleCreateRoom = async (name: string) => {
-    const res = await emitWithAck<JoinRoomResult>('room:create', { name });
+  const handleCreateRoom = async (name: string, avatarId: string) => {
+    const res = await emitWithAck<JoinRoomResult>('room:create', {
+      name,
+      avatarId,
+    });
     if (!res.ok || !res.data) {
       showError(res.error ?? 'ไม่สามารถสร้างห้องได้');
       return;
@@ -90,10 +106,15 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleJoinRoom = async (roomCode: string, name: string) => {
+  const handleJoinRoom = async (
+    roomCode: string,
+    name: string,
+    avatarId: string
+  ) => {
     const res = await emitWithAck<JoinRoomResult>('room:join', {
       roomCode,
       name,
+      avatarId,
     });
     if (!res.ok || !res.data) {
       showError(res.error ?? 'ไม่สามารถเข้าร่วมห้องได้');
@@ -115,6 +136,21 @@ export const App: React.FC = () => {
 
   const handleSetMode = async (mode: GameMode) => {
     const res = await emitWithAck('lobby:setMode', { mode });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
+  const handleSetSettings = async (settings: Partial<RoomSettings>) => {
+    const res = await emitWithAck('lobby:setSettings', settings);
+    if (!res.ok && res.error) showError(res.error);
+  };
+
+  const handleSetAvatar = async (avatarId: string) => {
+    const res = await emitWithAck('lobby:setAvatar', { avatarId });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
+  const handleAddBot = async () => {
+    const res = await emitWithAck('lobby:addBot');
     if (!res.ok && res.error) showError(res.error);
   };
 
@@ -184,9 +220,18 @@ export const App: React.FC = () => {
     if (!res.ok && res.error) showError(res.error);
   };
 
+  const handleSendChat = async (text: string) => {
+    const res = await emitWithAck('table:chat', { text });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
+  const handleSendReaction = async (emoji: string, phrase?: string) => {
+    const res = await emitWithAck('table:react', { emoji, phrase });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100">
-      {/* Global Error Toast */}
       {errorToast && (
         <div className="fixed top-4 inset-x-0 z-[60] px-4 flex justify-center pointer-events-none">
           <div className="pointer-events-auto max-w-md w-full bg-rose-950/95 border border-rose-500/70 text-rose-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 animate-slide-up">
@@ -205,7 +250,6 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Main Screen Switch */}
       {!gameState || gameState.phase === 'LOBBY' ? (
         <Lobby
           gameState={gameState}
@@ -213,6 +257,9 @@ export const App: React.FC = () => {
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
           onSetMode={handleSetMode}
+          onSetSettings={handleSetSettings}
+          onSetAvatar={handleSetAvatar}
+          onAddBot={handleAddBot}
           onStartGame={handleStartGame}
           onKickPlayer={handleKick}
           onLeaveRoom={handleLeaveRoom}
@@ -228,6 +275,7 @@ export const App: React.FC = () => {
         <GameTable
           state={gameState}
           serverTimeOffset={serverTimeOffset}
+          floatingReactions={floatingReactions}
           onPlayCard={handlePlayCard}
           onBlackMarket={handleBlackMarket}
           onPassWindow={handlePassWindow}
@@ -237,12 +285,13 @@ export const App: React.FC = () => {
           onDefuse={handleDefuse}
           onReinsert={handleReinsert}
           onEliminateDisconnected={handleKick}
+          onSendChat={handleSendChat}
+          onSendReaction={handleSendReaction}
           onLeaveRoom={handleLeaveRoom}
           onOpenRulebook={() => setShowRulebook(true)}
         />
       )}
 
-      {/* Rulebook Modal */}
       {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
     </div>
   );

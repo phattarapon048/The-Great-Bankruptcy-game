@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   BookOpen,
+  Bot,
   Check,
+  Clock,
   Copy,
   Crown,
   Flame,
@@ -9,20 +11,26 @@ import {
   Play,
   Shield,
   Skull,
+  SlidersHorizontal,
   TrendingDown,
   UserPlus,
   Users,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-react';
-import { ClientGameState, GameMode } from '../../../shared/types';
+import { ClientGameState, GameMode, RoomSettings } from '../../../shared/types';
+import { CEO_AVATARS, getAvatarById } from '../../../shared/avatars';
 
 interface LobbyProps {
   gameState: ClientGameState | null;
   connected: boolean;
-  onCreateRoom: (name: string) => Promise<void>;
-  onJoinRoom: (roomCode: string, name: string) => Promise<void>;
+  onCreateRoom: (name: string, avatarId: string) => Promise<void>;
+  onJoinRoom: (roomCode: string, name: string, avatarId: string) => Promise<void>;
   onSetMode: (mode: GameMode) => Promise<void>;
+  onSetSettings: (settings: Partial<RoomSettings>) => Promise<void>;
+  onSetAvatar: (avatarId: string) => Promise<void>;
+  onAddBot: () => Promise<void>;
   onStartGame: () => Promise<void>;
   onKickPlayer: (targetId: string) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
@@ -35,12 +43,16 @@ export const Lobby: React.FC<LobbyProps> = ({
   onCreateRoom,
   onJoinRoom,
   onSetMode,
+  onSetSettings,
+  onSetAvatar,
+  onAddBot,
   onStartGame,
   onKickPlayer,
   onLeaveRoom,
   onOpenRulebook,
 }) => {
   const [name, setName] = useState('');
+  const [selectedAvatar, setSelectedAvatar] = useState<string>(CEO_AVATARS[0].id);
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [tab, setTab] = useState<'CREATE' | 'JOIN'>('CREATE');
   const [busy, setBusy] = useState(false);
@@ -57,19 +69,19 @@ export const Lobby: React.FC<LobbyProps> = ({
   if (gameState && gameState.phase === 'LOBBY') {
     const me = gameState.players.find((p) => p.id === gameState.myId);
     const isHost = Boolean(me?.isHost);
-    const connectedCount = gameState.players.filter((p) => p.connected).length;
-    const canStart = isHost && connectedCount >= 2 && connectedCount <= 10;
+    const readyCount = gameState.players.filter((p) => p.connected || p.isBot).length;
+    const canStart = isHost && readyCount >= 2 && readyCount <= 10;
     const bankruptcyCount =
-      gameState.mode === 'HARDCORE' ? 9 : Math.max(1, connectedCount - 1);
+      gameState.mode === 'HARDCORE' ? 9 : Math.max(1, readyCount - 1);
 
     return (
-      <div className="min-h-screen bg-wallstreet-grid flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-xl bg-[#101726]/95 border border-amber-500/30 rounded-3xl shadow-2xl overflow-hidden">
+      <div className="min-h-screen bg-wallstreet-grid flex flex-col items-center justify-center p-3 sm:p-4">
+        <div className="w-full max-w-2xl bg-[#101726]/95 border border-amber-500/30 rounded-3xl shadow-2xl overflow-hidden">
           {/* Top Bar */}
           <div className="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-amber-500/15 via-slate-900 to-slate-900 flex items-center justify-between">
             <div>
               <div className="text-[11px] uppercase tracking-widest text-amber-400 font-bold">
-                ห้องประชุมผู้บริหาร (Lobby)
+                ห้องประชุมผู้บริหาร (Lobby V2.0)
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-2xl font-extrabold tracking-[0.2em] text-white">
@@ -113,7 +125,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           </div>
 
-          <div className="p-5 space-y-5">
+          <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto custom-scroll">
             {/* Game Mode Toggle */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -121,16 +133,14 @@ export const Lobby: React.FC<LobbyProps> = ({
                   โหมดความเดือดของตลาด
                 </span>
                 {!isHost && (
-                  <span className="text-[11px] text-slate-500">
-                    (รอ Host ตั้งค่า)
-                  </span>
+                  <span className="text-[11px] text-slate-500">(รอ Host ตั้งค่า)</span>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={!isHost}
-                  onClick={() => onSetMode('NORMAL')}
+                  onClick={() => void onSetMode('NORMAL')}
                   className={[
                     'p-3 rounded-2xl border text-left transition-all',
                     gameState.mode === 'NORMAL'
@@ -144,14 +154,14 @@ export const Lobby: React.FC<LobbyProps> = ({
                     โหมดปกติ
                   </div>
                   <div className="text-[11px] text-slate-400 mt-1">
-                    ใส่การ์ดล้มละลาย N - 1 ใบ ({Math.max(1, connectedCount - 1)} ใบ)
+                    ล้มละลาย N - 1 ใบ ({Math.max(1, readyCount - 1)} ใบ)
                   </div>
                 </button>
 
                 <button
                   type="button"
                   disabled={!isHost}
-                  onClick={() => onSetMode('HARDCORE')}
+                  onClick={() => void onSetMode('HARDCORE')}
                   className={[
                     'p-3 rounded-2xl border text-left transition-all',
                     gameState.mode === 'HARDCORE'
@@ -165,73 +175,200 @@ export const Lobby: React.FC<LobbyProps> = ({
                     โหมดฮาร์ดคอร์
                   </div>
                   <div className="text-[11px] text-slate-400 mt-1">
-                    จัดเต็มการ์ดล้มละลายครบทั้ง 9 ใบ!
+                    จัดเต็มล้มละลายครบทั้ง 9 ใบ!
                   </div>
                 </button>
               </div>
             </div>
 
-            {/* Players List */}
+            {/* Custom Room Settings (Timers) */}
+            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+                ตั้งค่าเวลาในห้อง
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
+                    <Zap className="w-3 h-3 text-amber-300" />
+                    เวลา Action Window (ขัดขวาง)
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([3, 5, 8] as const).map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => void onSetSettings({ actionWindowSec: sec })}
+                        className={[
+                          'py-1.5 rounded-xl text-xs font-bold border transition-all',
+                          gameState.settings.actionWindowSec === sec
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-slate-950/60 border-slate-800 text-slate-400',
+                          isHost ? 'hover:border-slate-600' : 'cursor-default',
+                        ].join(' ')}
+                      >
+                        {sec} วิ
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
+                    <Clock className="w-3 h-3 text-sky-300" />
+                    จับเวลาเทิร์น (กันคน AFK)
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {([0, 30, 45, 60] as const).map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => void onSetSettings({ turnTimeoutSec: sec })}
+                        className={[
+                          'py-1.5 rounded-xl text-xs font-bold border transition-all',
+                          gameState.settings.turnTimeoutSec === sec
+                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                            : 'bg-slate-950/60 border-slate-800 text-slate-400',
+                          isHost ? 'hover:border-slate-600' : 'cursor-default',
+                        ].join(' ')}
+                      >
+                        {sec === 0 ? 'ปิด' : `${sec} วิ`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Avatar Changer */}
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-slate-300">
+                เลือก Avatar CEO ของคุณ:
+              </div>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
+                {CEO_AVATARS.map((av) => {
+                  const chosen = me?.avatarId === av.id;
+                  return (
+                    <button
+                      key={av.id}
+                      type="button"
+                      onClick={() => void onSetAvatar(av.id)}
+                      title={av.title}
+                      className={[
+                        'shrink-0 flex flex-col items-center gap-1 px-2.5 py-2 rounded-2xl border transition-all',
+                        chosen
+                          ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50 scale-105'
+                          : 'bg-slate-900/70 border-slate-800 hover:border-slate-600',
+                      ].join(' ')}
+                    >
+                      <span
+                        className={`w-9 h-9 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-lg shadow`}
+                      >
+                        {av.emoji}
+                      </span>
+                      <span className="text-[10px] text-slate-300 font-medium whitespace-nowrap">
+                        {av.title}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Players List + Add Bot Button */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                 <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-amber-400" />
                   รายชื่อ CEO ในห้อง ({gameState.players.length} / 10)
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  ล้มละลายในกอง: <strong className="text-red-300">{bankruptcyCount} ใบ</strong>
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-slate-400">
+                    ล้มละลาย: <strong className="text-red-300">{bankruptcyCount} ใบ</strong>
+                  </span>
+                  {isHost && gameState.players.length < 10 && (
+                    <button
+                      type="button"
+                      onClick={() => void onAddBot()}
+                      className="px-2.5 py-1 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 text-xs font-bold flex items-center gap-1 transition-all"
+                    >
+                      <Bot className="w-3.5 h-3.5" />
+                      + เพิ่มบอท AI
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto custom-scroll pr-1">
-                {gameState.players.map((p, idx) => (
-                  <div
-                    key={p.id}
-                    className={[
-                      'flex items-center justify-between px-3.5 py-2.5 rounded-xl border',
-                      p.id === gameState.myId
-                        ? 'bg-amber-500/10 border-amber-500/40'
-                        : 'bg-slate-900/80 border-slate-800',
-                    ].join(' ')}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-lg bg-slate-800 text-slate-400 text-xs font-bold flex items-center justify-center shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span className="font-semibold text-sm text-slate-100 truncate">
-                        {p.name}
-                      </span>
-                      {p.id === gameState.myId && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
-                          คุณ
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {p.isHost && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold flex items-center gap-1">
-                          <Crown className="w-3 h-3" /> Host
-                        </span>
-                      )}
-                      {!p.connected && (
-                        <span className="text-rose-400" title="ขาดการเชื่อมต่อ">
-                          <WifiOff className="w-3.5 h-3.5" />
-                        </span>
-                      )}
-                      {isHost && p.id !== gameState.myId && (
-                        <button
-                          type="button"
-                          onClick={() => onKickPlayer(p.id)}
-                          className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400"
-                          title="เชิญออกจากห้อง"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scroll pr-1">
+                {gameState.players.map((p) => {
+                  const av = getAvatarById(p.avatarId);
+                  return (
+                    <div
+                      key={p.id}
+                      className={[
+                        'flex items-center justify-between px-3 py-2.5 rounded-xl border',
+                        p.id === gameState.myId
+                          ? 'bg-amber-500/10 border-amber-500/40'
+                          : p.isBot
+                            ? 'bg-violet-950/30 border-violet-500/30'
+                            : 'bg-slate-900/80 border-slate-800',
+                      ].join(' ')}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-base shrink-0 shadow`}
                         >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                          {av.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-sm text-slate-100 truncate">
+                              {p.name}
+                            </span>
+                            {p.id === gameState.myId && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
+                                คุณ
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {p.isBot ? 'AI CEO อัจฉริยะ' : av.title}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {p.isHost && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold flex items-center gap-1">
+                            <Crown className="w-3 h-3" /> Host
+                          </span>
+                        )}
+                        {p.isBot && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 font-bold flex items-center gap-1">
+                            <Bot className="w-3 h-3" /> AI
+                          </span>
+                        )}
+                        {!p.connected && !p.isBot && (
+                          <span className="text-rose-400" title="ขาดการเชื่อมต่อ">
+                            <WifiOff className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                        {isHost && p.id !== gameState.myId && (
+                          <button
+                            type="button"
+                            onClick={() => void onKickPlayer(p.id)}
+                            className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400"
+                            title="นำออกจากห้อง"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -256,11 +393,11 @@ export const Lobby: React.FC<LobbyProps> = ({
                 ].join(' ')}
               >
                 <Play className="w-5 h-5 fill-current" />
-                {connectedCount < 2
-                  ? 'รอ CEO อย่างน้อย 2 คนเพื่อเริ่มเกม...'
+                {readyCount < 2
+                  ? 'รอ CEO อย่างน้อย 2 คน (หรือกด + เพิ่มบอท AI เพื่อเล่นได้เลย!)'
                   : busy
                     ? 'กำลังแจกไพ่ 124 ใบ...'
-                    : `เริ่มเกมเลย! (${connectedCount} CEO)`}
+                    : `เริ่มเกมเลย! (${readyCount} CEO)`}
               </button>
             ) : (
               <div className="w-full py-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center text-sm text-slate-400">
@@ -276,12 +413,12 @@ export const Lobby: React.FC<LobbyProps> = ({
   // Landing Screen (Create or Join Room)
   return (
     <div className="min-h-screen bg-wallstreet-grid flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-5">
         {/* Hero Brand */}
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
             <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
-            SATIRICAL CORPORATE WARFARE • 2–10 PLAYERS
+            V2.0 • AI BOTS • SOUND FX • MVP AWARDS
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400 bg-clip-text text-transparent">
             The Great Bankruptcy
@@ -292,8 +429,7 @@ export const Lobby: React.FC<LobbyProps> = ({
         </div>
 
         {/* Main Card */}
-        <div className="bg-[#101726]/95 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
-          {/* Tabs */}
+        <div className="bg-[#101726]/95 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
           <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/70 border border-slate-800">
             <button
               type="button"
@@ -327,15 +463,44 @@ export const Lobby: React.FC<LobbyProps> = ({
               setBusy(true);
               try {
                 if (tab === 'CREATE') {
-                  await onCreateRoom(name);
+                  await onCreateRoom(name, selectedAvatar);
                 } else {
-                  await onJoinRoom(roomCodeInput, name);
+                  await onJoinRoom(roomCodeInput, name, selectedAvatar);
                 }
               } finally {
                 setBusy(false);
               }
             }}
           >
+            {/* Avatar selector */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                เลือกตัวละคร CEO ({getAvatarById(selectedAvatar).title})
+              </label>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
+                {CEO_AVATARS.map((av) => {
+                  const chosen = selectedAvatar === av.id;
+                  return (
+                    <button
+                      key={av.id}
+                      type="button"
+                      onClick={() => setSelectedAvatar(av.id)}
+                      title={av.title}
+                      className={[
+                        'shrink-0 w-11 h-11 rounded-2xl bg-gradient-to-br flex items-center justify-center text-xl transition-all',
+                        av.gradient,
+                        chosen
+                          ? 'ring-2 ring-white scale-110 shadow-lg'
+                          : 'opacity-55 hover:opacity-90',
+                      ].join(' ')}
+                    >
+                      {av.emoji}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                 ชื่อ CEO ของคุณ
@@ -370,13 +535,18 @@ export const Lobby: React.FC<LobbyProps> = ({
 
             <button
               type="submit"
-              disabled={busy || !connected || !name.trim() || (tab === 'JOIN' && roomCodeInput.trim().length !== 4)}
+              disabled={
+                busy ||
+                !connected ||
+                !name.trim() ||
+                (tab === 'JOIN' && roomCodeInput.trim().length !== 4)
+              }
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all"
             >
               {tab === 'CREATE' ? (
                 <>
                   <Crown className="w-4 h-4" />
-                  {busy ? 'กำลังเปิดห้อง...' : 'สร้างห้องประชุม (เป็น Host)'}
+                  {busy ? 'กำลังเปิดห้อง...' : 'สร้างห้องประชุม (เล่นกับเพื่อนหรือบอท AI)'}
                 </>
               ) : (
                 <>
@@ -407,15 +577,14 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         </div>
 
-        {/* Footer badges */}
-        <div className="flex items-center justify-center gap-4 text-[11px] text-slate-500">
+        <div className="flex items-center justify-center gap-3 text-[11px] text-slate-500 flex-wrap">
           <span className="flex items-center gap-1">
             <Skull className="w-3.5 h-3.5 text-red-400/70" /> 124 การ์ดแท้
           </span>
           <span>•</span>
-          <span>ตลาดมืดห้ามทอน</span>
+          <span>บอท AI CEO</span>
           <span>•</span>
-          <span>Action Window 5 วิ</span>
+          <span>ตลาดมืดห้ามทอน</span>
         </div>
       </div>
     </div>

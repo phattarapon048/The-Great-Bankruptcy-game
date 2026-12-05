@@ -5,7 +5,14 @@ import express from 'express';
 import cors from 'cors';
 import { Server } from 'socket.io';
 import { GameEngine } from './gameEngine';
-import { BlackMarketDealType, GameMode, JoinRoomResult, SocketAck } from '../../shared/types';
+import {
+  BlackMarketDealType,
+  GameMode,
+  JoinRoomResult,
+  RoomSettings,
+  SocketAck,
+  TableReaction,
+} from '../../shared/types';
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -21,9 +28,17 @@ const io = new Server(httpServer, {
   },
 });
 
-const engine = new GameEngine((roomCode) => {
-  broadcastRoomState(roomCode);
-});
+const engine = new GameEngine(
+  (roomCode) => {
+    broadcastRoomState(roomCode);
+  },
+  5000,
+  {
+    onReaction: (roomCode, reaction) => {
+      broadcastReaction(roomCode, reaction);
+    },
+  }
+);
 
 function broadcastRoomState(roomCode: string): void {
   const room = engine.getRoom(roomCode);
@@ -38,8 +53,18 @@ function broadcastRoomState(roomCode: string): void {
   }
 }
 
+function broadcastReaction(roomCode: string, reaction: TableReaction): void {
+  const room = engine.getRoom(roomCode);
+  if (!room) return;
+
+  for (const player of room.players) {
+    if (!player.socketId) continue;
+    io.to(player.socketId).emit('table:reaction', reaction);
+  }
+}
+
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, status: 'running', timestamp: Date.now() });
+  res.json({ ok: true, status: 'running', version: '2.0', timestamp: Date.now() });
 });
 
 // Serve built client static files in production
@@ -71,26 +96,37 @@ io.on('connection', (socket) => {
       const data = fn();
       ack?.({ ok: true, data });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดที่ไม่คาดคิด';
+      const message =
+        err instanceof Error ? err.message : 'เกิดข้อผิดพลาดที่ไม่คาดคิด';
       ack?.({ ok: false, error: message });
     }
   };
 
   socket.on(
     'room:create',
-    (payload: { name: string }, ack?: (res: SocketAck<JoinRoomResult>) => void) => {
-      safeAck(ack, () => engine.createRoom(payload?.name ?? '', socket.id));
+    (
+      payload: { name: string; avatarId?: string },
+      ack?: (res: SocketAck<JoinRoomResult>) => void
+    ) => {
+      safeAck(ack, () =>
+        engine.createRoom(payload?.name ?? '', socket.id, payload?.avatarId)
+      );
     }
   );
 
   socket.on(
     'room:join',
     (
-      payload: { roomCode: string; name: string },
+      payload: { roomCode: string; name: string; avatarId?: string },
       ack?: (res: SocketAck<JoinRoomResult>) => void
     ) => {
       safeAck(ack, () =>
-        engine.joinRoom(payload?.roomCode ?? '', payload?.name ?? '', socket.id)
+        engine.joinRoom(
+          payload?.roomCode ?? '',
+          payload?.name ?? '',
+          socket.id,
+          payload?.avatarId
+        )
       );
     }
   );
@@ -131,12 +167,74 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'lobby:setSettings',
+    (payload: Partial<RoomSettings>, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.updateSettings(mem.roomCode, mem.playerId, payload ?? {});
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'lobby:setAvatar',
+    (payload: { avatarId: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.setAvatar(mem.roomCode, mem.playerId, payload.avatarId);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on('lobby:addBot', (ack?: (res: SocketAck) => void) => {
+    safeAck(ack, () => {
+      const mem = engine.getSocketMembership(socket.id);
+      if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+      engine.addBot(mem.roomCode, mem.playerId);
+      return undefined;
+    });
+  });
+
+  socket.on(
     'lobby:kick',
     (payload: { targetId: string }, ack?: (res: SocketAck) => void) => {
       safeAck(ack, () => {
         const mem = engine.getSocketMembership(socket.id);
         if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
         engine.kickDisconnectedInLobby(mem.roomCode, mem.playerId, payload.targetId);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'table:chat',
+    (payload: { text: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.sendChat(mem.roomCode, mem.playerId, payload?.text ?? '');
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'table:react',
+    (payload: { emoji: string; phrase?: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.sendReaction(
+          mem.roomCode,
+          mem.playerId,
+          payload?.emoji ?? '',
+          payload?.phrase
+        );
         return undefined;
       });
     }
@@ -278,7 +376,7 @@ io.on('connection', (socket) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`💼 The Great Bankruptcy server listening on http://localhost:${PORT}`);
+  console.log(`💼 The Great Bankruptcy V2.0 server listening on http://localhost:${PORT}`);
   if (clientDistDir) {
     console.log(`📦 Serving production client from ${clientDistDir}`);
   }
