@@ -829,3 +829,124 @@
 .pb-safe {
   padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
+
+/* Smooth Infinite Center-Card Artwork Animations (Plays While Card Is Selected!) */
+.svg-anim-origin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes art-spin-smooth {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes art-float-smooth {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.05); }
+}
+
+@keyframes art-float-tilt {
+  0%, 100% { transform: translateY(0px) rotate(-3deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
+}
+
+@keyframes art-parachute-sway {
+  0%, 100% { transform: rotate(-9deg) translateY(0px); }
+  50% { transform: rotate(9deg) translateY(-4px); }
+}
+
+@keyframes art-eye-look {
+  0%, 100% { transform: translateX(0px); }
+  25% { transform: translateX(-4.5px); }
+  75% { transform: translateX(4.5px); }
+}
+
+@keyframes art-sneak-peek {
+  0%, 100% { transform: translateX(0px) rotate(0deg); }
+  25% { transform: translateX(-3px) rotate(-5deg); }
+  75% { transform: translateX(3px) rotate(5deg); }
+}
+
+@keyframes art-mimic-a {
+  0%, 100% { transform: translate(0px, 0px); }
+  50% { transform: translate(-4px, -3px); }
+}
+
+@keyframes art-mimic-b {
+  0%, 100% { transform: translate(0px, 0px); }
+  50% { transform: translate(4px, 3px); }
+}
+
+@keyframes art-shuffle-a {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3.5px); }
+}
+
+@keyframes art-shuffle-b {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(3.5px); }
+}
+
+@keyframes art-bottom-slide {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(-7px); }
+}
+
+@keyframes art-reflect-l {
+  0%, 100% { transform: translateX(0px); opacity: 0.8; }
+  50% { transform: translateX(4px); opacity: 1; }
+}
+
+@keyframes art-reflect-r {
+  0%, 100% { transform: translateX(0px); opacity: 0.8; }
+  50% { transform: translateX(-4px); opacity: 1; }
+}
+
+@keyframes art-plus2-beat {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+  70% { transform: scale(0.96); }
+}
+
+@keyframes art-veto-thump {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.12) rotate(-5deg); }
+  65% { transform: scale(0.96) rotate(3deg); }
+}
+
+@keyframes art-skull-tremble {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  25% { transform: translate(-1.8px, -1px) scale(1.06); }
+  50% { transform: translate(1.8px, 1px) scale(1.08); }
+  75% { transform: translate(-1.2px, 1px) scale(1.04); }
+}
+
+@keyframes art-shred-feed {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(4px); }
+}
+
+@keyframes art-coin-gleam {
+  0%, 100% { transform: scale(1) rotate(-4deg); }
+  50% { transform: scale(1.08) rotate(4deg); }
+}
+
+.animate-art-spin { animation: art-spin-smooth 3.8s linear infinite; }
+.animate-art-float { animation: art-float-smooth 2.2s ease-in-out infinite; }
+.animate-art-tilt { animation: art-float-tilt 2.4s ease-in-out infinite; }
+.animate-art-sway { animation: art-parachute-sway 2.6s ease-in-out infinite; }
+.animate-art-eye { animation: art-eye-look 2.8s ease-in-out infinite; }
+.animate-art-sneak { animation: art-sneak-peek 2.6s ease-in-out infinite; }
+.animate-art-mimic-a { animation: art-mimic-a 2.2s ease-in-out infinite; }
+.animate-art-mimic-b { animation: art-mimic-b 2.2s ease-in-out infinite; }
+.animate-art-shuffle-a { animation: art-shuffle-a 1.8s ease-in-out infinite; }
+.animate-art-shuffle-b { animation: art-shuffle-b 1.8s ease-in-out infinite; }
+.animate-art-bottom { animation: art-bottom-slide 2.0s ease-in-out infinite; }
+.animate-art-reflect-l { animation: art-reflect-l 1.9s ease-in-out infinite; }
+.animate-art-reflect-r { animation: art-reflect-r 1.9s ease-in-out infinite; }
+.animate-art-plus2 { animation: art-plus2-beat 1.8s ease-in-out infinite; }
+.animate-art-veto { animation: art-veto-thump 2.0s ease-in-out infinite; }
+.animate-art-skull { animation: art-skull-tremble 2.2s ease-in-out infinite; }
+.animate-art-shred { animation: art-shred-feed 1.9s ease-in-out infinite; }
+.animate-art-coin { animation: art-coin-gleam 2.4s ease-in-out infinite; }

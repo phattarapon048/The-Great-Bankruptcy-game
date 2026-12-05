@@ -7,7 +7,9 @@ import {
   JoinRoomResult,
   RoomSettings,
   TableReaction,
+  TableThemeId,
 } from '../../shared/types';
+import { useTheme } from './theme';
 import {
   clearSession,
   emitWithAck,
@@ -24,6 +26,7 @@ import { AudioSettingsModal } from './components/modals/AudioSettingsModal';
 import { ThemePickerModal } from './components/modals/ThemePickerModal';
 
 export const App: React.FC = () => {
+  const { themeId, setThemeId } = useTheme();
   const [connected, setConnected] = useState<boolean>(socket.connected);
   const [gameState, setGameState] = useState<ClientGameState | null>(null);
   const [serverTimeOffset, setServerTimeOffset] = useState<number>(0);
@@ -59,6 +62,16 @@ export const App: React.FC = () => {
       Boolean(gameState?.pendingDefuse) || (gameState?.pendingDraws ?? 0) >= 2;
     sound.setBgmIntensity(isTense ? 'tense' : 'chill');
   }, [gameState?.pendingDefuse, gameState?.pendingDraws]);
+
+  // Sync room theme across all players (Landing screen stays Standard wallstreet_vip)
+  useEffect(() => {
+    const desiredTheme: TableThemeId = gameState
+      ? (gameState.settings.tableTheme ?? 'wallstreet_vip')
+      : 'wallstreet_vip';
+    if (desiredTheme !== themeId) {
+      setThemeId(desiredTheme);
+    }
+  }, [gameState, themeId, setThemeId]);
 
   useEffect(() => {
     const attemptReconnect = async () => {
@@ -170,6 +183,11 @@ export const App: React.FC = () => {
 
   const handleSetAvatar = async (avatarId: string) => {
     const res = await emitWithAck('lobby:setAvatar', { avatarId });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
+  const handleSetRoomTheme = async (nextThemeId: TableThemeId) => {
+    const res = await emitWithAck('room:setTheme', { themeId: nextThemeId });
     if (!res.ok && res.error) showError(res.error);
   };
 
@@ -325,7 +343,13 @@ export const App: React.FC = () => {
         <AudioSettingsModal onClose={() => setShowAudioSettings(false)} />
       )}
       {showThemePicker && (
-        <ThemePickerModal onClose={() => setShowThemePicker(false)} />
+        <ThemePickerModal
+          canEdit={Boolean(
+            gameState?.players.find((p) => p.id === gameState.myId)?.isHost
+          )}
+          onSelectTheme={handleSetRoomTheme}
+          onClose={() => setShowThemePicker(false)}
+        />
       )}
     </div>
   );

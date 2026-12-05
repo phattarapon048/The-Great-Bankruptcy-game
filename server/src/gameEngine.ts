@@ -22,6 +22,7 @@ import {
   RoomSettings,
   SkillCardType,
   TableReaction,
+  TableThemeId,
   TurnSubPhase,
 } from '../../shared/types';
 import {
@@ -426,6 +427,7 @@ export class GameEngine {
       settings: {
         actionWindowSec: 5,
         turnTimeoutSec: 45,
+        tableTheme: 'wallstreet_vip',
         deckMode: 'STANDARD',
         autoDeckStyle: 'BALANCED',
       },
@@ -596,6 +598,19 @@ export class GameEngine {
       room.settings.turnTimeoutSec = partial.turnTimeoutSec;
     }
     if (
+      partial.tableTheme !== undefined &&
+      [
+        'wallstreet_vip',
+        'crimson_royale',
+        'obsidian_marble',
+        'cyberpunk_2099',
+        'sakura_yakuza',
+        'christmas_gala',
+      ].includes(partial.tableTheme)
+    ) {
+      room.settings.tableTheme = partial.tableTheme;
+    }
+    if (
       partial.deckMode !== undefined &&
       ['STANDARD', 'AUTO', 'CUSTOM'].includes(partial.deckMode)
     ) {
@@ -645,6 +660,32 @@ export class GameEngine {
       );
     }
     this.syncAndBroadcast(room);
+  }
+
+  public setRoomTheme(
+    roomCode: string,
+    hostId: string,
+    themeId: TableThemeId
+  ): void {
+    const room = this.requireRoom(roomCode);
+    const host = this.requirePlayer(room, hostId);
+    if (!host.isHost) {
+      throw new Error('เฉพาะหัวห้อง (Host) เท่านั้นที่เปลี่ยนธีมห้องได้');
+    }
+    const validThemes: TableThemeId[] = [
+      'wallstreet_vip',
+      'crimson_royale',
+      'obsidian_marble',
+      'cyberpunk_2099',
+      'sakura_yakuza',
+      'christmas_gala',
+    ];
+    if (!validThemes.includes(themeId)) {
+      throw new Error('ไม่พบธีมที่เลือก');
+    }
+    room.settings.tableTheme = themeId;
+    this.addLog(room, `🎨 หัวห้องเปลี่ยนธีมโต๊ะให้ทุกคนในห้องแล้ว`, 'info');
+    this.onBroadcast(room.roomCode);
   }
 
   public sendChat(roomCode: string, playerId: string, textRaw: string): void {

@@ -550,6 +550,7 @@ export const CardView: React.FC<CardViewProps> = ({
           <div className="transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_6px_12px_rgba(0,0,0,0.7)]">
             <CardArt
               type={card.type}
+              animated={selected}
               className={
                 size === 'lg'
                   ? 'w-24 h-24'

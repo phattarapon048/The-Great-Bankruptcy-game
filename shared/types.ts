@@ -82,6 +82,14 @@ export interface CardDefinition {
   coinValue?: number;
 }
 
+export type TableThemeId =
+  | 'wallstreet_vip'
+  | 'crimson_royale'
+  | 'obsidian_marble'
+  | 'cyberpunk_2099'
+  | 'sakura_yakuza'
+  | 'christmas_gala';
+
 export type DeckConfigMode = 'STANDARD' | 'AUTO' | 'CUSTOM';
 
 export type AutoDeckStyle = 'BALANCED' | 'TURBO' | 'CHAOS' | 'TYCOON';
@@ -92,6 +100,7 @@ export interface RoomSettings {
   actionWindowSec: 3 | 5 | 8;
   /** 0 = disabled, otherwise 30 / 45 / 60 seconds */
   turnTimeoutSec: 0 | 30 | 45 | 60;
+  tableTheme?: TableThemeId;
   deckMode?: DeckConfigMode;
   autoDeckStyle?: AutoDeckStyle;
   customDeckCounts?: Partial<DeckCardCounts>;

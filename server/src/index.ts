@@ -12,6 +12,7 @@ import {
   RoomSettings,
   SocketAck,
   TableReaction,
+  TableThemeId,
 } from '../../shared/types';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -173,6 +174,18 @@ io.on('connection', (socket) => {
         const mem = engine.getSocketMembership(socket.id);
         if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
         engine.updateSettings(mem.roomCode, mem.playerId, payload ?? {});
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'room:setTheme',
+    (payload: { themeId: TableThemeId }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.setRoomTheme(mem.roomCode, mem.playerId, payload?.themeId);
         return undefined;
       });
     }

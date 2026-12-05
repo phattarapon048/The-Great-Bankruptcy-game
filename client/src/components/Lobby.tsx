@@ -11,6 +11,7 @@ import {
   LogOut,
   Music,
   Palette,
+  Pencil,
   Play,
   Shield,
   SlidersHorizontal,
@@ -86,6 +87,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showDeckCustomizer, setShowDeckCustomizer] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const handleCopyCode = () => {
     if (!gameState) return;
@@ -284,6 +286,16 @@ export const Lobby: React.FC<LobbyProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0">
+                        {p.id === gameState.myId && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAvatarPicker(true)}
+                            className="p-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 transition-all active:scale-95"
+                            title="แก้ไขตัวละคร CEO ของคุณ"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         {p.isHost && (
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-300 font-bold flex items-center gap-0.5">
                             <Crown className="w-2.5 h-2.5" /> Host
@@ -313,38 +325,6 @@ export const Lobby: React.FC<LobbyProps> = ({
                     </div>
                   );
                 })}
-              </div>
-
-              {/* Compact Avatar Switcher */}
-              <div className="pt-3 border-t border-white/10 space-y-2">
-                <div className="text-xs font-bold text-slate-300 flex items-center justify-between">
-                  <span>เปลี่ยนตัวละคร CEO ของคุณ</span>
-                  <span className="text-[11px] text-amber-300">
-                    {getAvatarById(me?.avatarId).title}
-                  </span>
-                </div>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
-                  {CEO_AVATARS.map((av) => {
-                    const chosen = me?.avatarId === av.id;
-                    return (
-                      <button
-                        key={av.id}
-                        type="button"
-                        onClick={() => void onSetAvatar(av.id)}
-                        title={av.title}
-                        className={[
-                          'shrink-0 w-10 h-10 rounded-2xl bg-gradient-to-br flex items-center justify-center text-lg transition-all',
-                          av.gradient,
-                          chosen
-                            ? 'ring-2 ring-amber-300 scale-110 shadow-lg'
-                            : 'opacity-55 hover:opacity-95',
-                        ].join(' ')}
-                      >
-                        {av.emoji}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
             </div>
 
@@ -567,8 +547,8 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           </div>
 
-          {/* Bottom Launch Action Dock */}
-          <div>
+          {/* Bottom Compact Centered Launch Action Dock */}
+          <div className="flex justify-center pt-1">
             {isHost ? (
               <button
                 type="button"
@@ -582,26 +562,96 @@ export const Lobby: React.FC<LobbyProps> = ({
                   }
                 }}
                 className={[
-                  'w-full py-4 rounded-2xl font-black text-base sm:text-lg flex items-center justify-center gap-2.5 transition-all active:scale-[0.99]',
+                  'w-full max-w-md py-3 px-6 rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98]',
                   canStart
-                    ? 'bg-gradient-to-r from-[#D4AF37] via-[#FFF0B3] to-[#D4AF37] hover:brightness-110 text-[#1A110B] shadow-[0_12px_35px_rgba(212,175,55,0.45)] border border-[#FFF7D6]'
+                    ? 'bg-gradient-to-r from-[#D4AF37] via-[#FFF0B3] to-[#D4AF37] hover:brightness-110 text-[#1A110B] shadow-[0_10px_28px_rgba(212,175,55,0.45)] border border-[#FFF7D6]'
                     : 'bg-slate-900/90 border border-slate-700 text-slate-500 cursor-not-allowed',
                 ].join(' ')}
               >
-                <Play className="w-5 h-5 fill-current" />
+                <Play className="w-4 h-4 fill-current" />
                 {readyCount < 2
-                  ? 'รอ CEO อย่างน้อย 2 คน (กด "+ เพิ่มบอท AI" เพื่อเริ่มเล่นคนเดียวได้เลย!)'
+                  ? 'รอ CEO อย่างน้อย 2 คน (กด + เพิ่มบอท AI ได้เลย)'
                   : busy
                     ? `กำลังสับและแจกไพ่ ${deckStats.totalCards} ใบ...`
-                    : `เริ่มศึก The Great Bankruptcy! (${readyCount} CEO • ${deckStats.totalCards} ใบ)`}
+                    : `เริ่มเกมเลย! (${readyCount} CEO • ${deckStats.totalCards} ใบ)`}
               </button>
             ) : (
-              <div className="w-full py-4 rounded-2xl bg-[#0B0F1A]/90 backdrop-blur border border-amber-400/30 text-center text-sm font-bold text-amber-200/90">
+              <div className="w-full max-w-md py-3 px-5 rounded-2xl bg-[#0B0F1A]/90 backdrop-blur border border-amber-400/30 text-center text-xs sm:text-sm font-bold text-amber-200/90">
                 ⏳ รอ Host กดเริ่มเกม... เตรียมแผนหักหลังให้พร้อม!
               </div>
             )}
           </div>
         </div>
+
+        {/* Popup Modal: Edit My CEO Avatar (Triggered by Pencil Button) */}
+        {showAvatarPicker && (
+          <div
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowAvatarPicker(false)}
+          >
+            <div
+              className="w-full max-w-md bg-[#0D1322] border-2 border-amber-400/65 rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-amber-100 flex items-center gap-1.5">
+                    <Pencil className="w-4 h-4 text-amber-300" />
+                    เปลี่ยนตัวละคร CEO ของคุณ
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    เลือกตัวละครใหม่แล้วกดบันทึกได้เลย
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker(false)}
+                  className="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto custom-scroll pr-1">
+                {CEO_AVATARS.map((av) => {
+                  const chosen = me?.avatarId === av.id;
+                  return (
+                    <button
+                      key={av.id}
+                      type="button"
+                      onClick={async () => {
+                        await onSetAvatar(av.id);
+                        setShowAvatarPicker(false);
+                      }}
+                      className={[
+                        'flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all',
+                        chosen
+                          ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300/50'
+                          : 'bg-slate-900/80 border-white/10 hover:border-amber-400/50',
+                      ].join(' ')}
+                    >
+                      <span
+                        className={`w-10 h-10 rounded-xl bg-gradient-to-br ${av.gradient} flex items-center justify-center text-xl shrink-0 shadow`}
+                      >
+                        {av.emoji}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-white truncate">
+                          {av.title}
+                        </div>
+                        {chosen && (
+                          <div className="text-[10px] font-bold text-amber-300">
+                            กำลังใช้อยู่ ✓
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Deck Customizer Modal */}
         {showDeckCustomizer && (
@@ -650,17 +700,6 @@ export const Lobby: React.FC<LobbyProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onOpenThemePicker}
-            style={{ borderColor: `${theme.borderAccent}80` }}
-            className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all"
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span>{theme.emoji}</span>
-            <span className="hidden sm:inline">{theme.name}</span>
-          </button>
-
           <button
             type="button"
             onClick={onOpenAudioSettings}

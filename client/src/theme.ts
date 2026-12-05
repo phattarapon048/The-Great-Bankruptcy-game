@@ -1,13 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { TableThemeId } from '../../shared/types';
 import { BgmTrackId, sound } from './sound';
 
-export type TableThemeId =
-  | 'wallstreet_vip'
-  | 'crimson_royale'
-  | 'obsidian_marble'
-  | 'cyberpunk_2099'
-  | 'sakura_yakuza'
-  | 'christmas_gala';
+export type { TableThemeId };
 
 export interface TableThemeDef {
   id: TableThemeId;
@@ -118,8 +113,6 @@ export const TABLE_THEMES: TableThemeDef[] = [
   },
 ];
 
-const THEME_STORAGE_KEY = 'tgb_table_theme_v1';
-
 interface ThemeContextValue {
   themeId: TableThemeId;
   theme: TableThemeDef;
@@ -135,39 +128,27 @@ const ThemeContext = createContext<ThemeContextValue>({
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [themeId, setThemeIdState] = useState<TableThemeId>(() => {
-    try {
-      const saved = localStorage.getItem(
-        THEME_STORAGE_KEY
-      ) as TableThemeId | null;
-      if (saved && TABLE_THEMES.some((t) => t.id === saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return 'wallstreet_vip';
-  });
+  // Always start on Standard Wall Street VIP (Landing Page is standard; rooms sync from Host!)
+  const [themeId, setThemeIdState] = useState<TableThemeId>('wallstreet_vip');
 
   const theme =
     TABLE_THEMES.find((t) => t.id === themeId) ?? TABLE_THEMES[0];
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeId;
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, themeId);
-    } catch {
-      // ignore
-    }
   }, [themeId]);
 
-  const setThemeId = (id: TableThemeId) => {
+  const setThemeId = useCallback((id: TableThemeId) => {
     const next = TABLE_THEMES.find((t) => t.id === id);
     if (!next) return;
-    setThemeIdState(id);
-    // Automatically transition to the selected theme's signature soundtrack!
-    sound.setTrack(next.defaultTrackId, true);
-  };
+    setThemeIdState((prev) => {
+      if (prev !== id) {
+        // Automatically transition to the room's selected theme soundtrack!
+        sound.setTrack(next.defaultTrackId, true);
+      }
+      return id;
+    });
+  }, []);
 
   return React.createElement(
     ThemeContext.Provider,

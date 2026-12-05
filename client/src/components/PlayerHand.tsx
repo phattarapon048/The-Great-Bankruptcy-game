@@ -953,7 +953,12 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
                         {/* Center Visual: Compact Gold Chips Breakdown */}
                         <div className="relative z-10 my-auto flex flex-col items-center gap-1.5 py-1">
-                          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] border-2 border-[#FFF0B3] flex items-center justify-center text-[#1A110B] shadow-md group-hover:scale-105 transition-transform">
+                          <div
+                            className={[
+                              'w-11 h-11 rounded-full bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] border-2 border-[#FFF0B3] flex items-center justify-center text-[#1A110B] shadow-md group-hover:scale-105 transition-transform',
+                              walletSelected ? 'animate-art-coin' : '',
+                            ].join(' ')}
+                          >
                             <Wallet className="w-5 h-5" />
                           </div>
 

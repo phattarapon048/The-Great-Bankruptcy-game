@@ -1,16 +1,20 @@
 import React from 'react';
-import { Check, Palette, X } from 'lucide-react';
-import { TABLE_THEMES, useTheme } from '../../theme';
+import { Check, Lock, Palette, X } from 'lucide-react';
+import { TABLE_THEMES, TableThemeId, useTheme } from '../../theme';
 import { CardBack } from '../CardBack';
 
 interface ThemePickerModalProps {
+  canEdit: boolean;
+  onSelectTheme: (themeId: TableThemeId) => Promise<void>;
   onClose: () => void;
 }
 
 export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
+  canEdit,
+  onSelectTheme,
   onClose,
 }) => {
-  const { themeId, setThemeId } = useTheme();
+  const { themeId } = useTheme();
 
   return (
     <div
@@ -32,7 +36,9 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
                 เปลี่ยนธีมโต๊ะ + ของตกแต่ง & เพลงประจำธีม ({TABLE_THEMES.length} ธีม)
               </h2>
               <p className="text-[11px] text-[#E8D5A8]/75">
-                เปลี่ยนโต๊ะ หลังการ์ด ของตกแต่ง และเพลงพื้นหลังเข้าชุดกันทันที!
+                {canEdit
+                  ? 'หัวห้องเปลี่ยนธีมแล้วทุกคนในห้องจะเห็นโต๊ะ การ์ด ของตกแต่ง และฟังเพลงเดียวกันทันที!'
+                  : '🔒 เฉพาะหัวห้อง (Host) เท่านั้นที่เปลี่ยนธีมห้องได้ (คุณกำลังดูธีมปัจจุบันของห้อง)'}
               </p>
             </div>
           </div>
@@ -54,12 +60,17 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setThemeId(t.id)}
+                  disabled={!canEdit}
+                  onClick={() => {
+                    if (canEdit) void onSelectTheme(t.id);
+                  }}
                   className={[
                     'text-left rounded-2xl border-2 p-3 transition-all flex items-center gap-3.5 relative overflow-hidden group',
                     active
                       ? 'bg-[#26140A] border-[#FFF0B3] ring-2 ring-[#D4AF37] shadow-xl'
-                      : 'bg-[#1A0E09] border-[#4B2B1B] hover:border-[#D4AF37]/80',
+                      : canEdit
+                        ? 'bg-[#1A0E09] border-[#4B2B1B] hover:border-[#D4AF37]/80 cursor-pointer'
+                        : 'bg-[#1A0E09]/70 border-[#3A2216] opacity-70 cursor-not-allowed',
                   ].join(' ')}
                 >
                   {/* Mini Live Table + CardBack Swatch Preview */}
@@ -111,13 +122,23 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[#D4AF37]/30 bg-[#180A06] flex justify-end">
+        <div className="px-5 py-3.5 border-t border-[#D4AF37]/30 bg-[#180A06] flex items-center justify-between gap-2">
+          {!canEdit ? (
+            <span className="text-[11px] text-amber-300/80 font-semibold flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5" />
+              รอหัวห้องเปลี่ยนธีม
+            </span>
+          ) : (
+            <span className="text-[11px] text-emerald-300/85 font-semibold">
+              ✨ ซิงก์ธีมตรงกันทั้งห้อง
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}
             className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] text-[#1A110B] font-extrabold text-xs shadow"
           >
-            ใช้ธีมนี้เลย
+            {canEdit ? 'เสร็จสิ้น' : 'ปิด'}
           </button>
         </div>
       </div>
