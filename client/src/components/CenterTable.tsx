@@ -191,20 +191,86 @@ export const CenterTable: React.FC<CenterTableProps> = ({
             ? 'animate-card-fly-top'
             : '';
 
+  const isClockwise = state.direction === 1;
+  const flowColor = isClockwise ? theme.borderAccent : '#38BDF8';
+
   return (
     <div
       onClick={onTapTableBackground}
-      className="flex-1 flex flex-col items-center justify-center pt-[96px] sm:pt-[118px] pb-2 px-[72px] sm:px-[144px] gap-2.5 min-h-0 relative"
+      className="flex-1 flex flex-col items-center justify-center pt-[74px] sm:pt-[116px] pb-1.5 sm:pb-2 px-3 sm:px-[136px] gap-1.5 sm:gap-2.5 min-h-0 relative"
     >
       {/* Decorative Themed Art Deco Table Oval Line on Felt */}
       <div
         style={{ borderColor: theme.ovalAccent }}
-        className="pointer-events-none absolute inset-x-6 sm:inset-x-14 inset-y-4 rounded-[55px] sm:rounded-[110px] border shadow-[inset_0_0_45px_rgba(0,0,0,0.3)]"
+        className="pointer-events-none absolute inset-x-3 sm:inset-x-14 inset-y-3 sm:inset-y-4 rounded-[44px] sm:rounded-[110px] border shadow-[inset_0_0_45px_rgba(0,0,0,0.3)]"
       />
       <div
         style={{ borderColor: theme.ovalAccent, opacity: 0.45 }}
-        className="pointer-events-none absolute inset-x-8 sm:inset-x-16 inset-y-6 rounded-[48px] sm:rounded-[102px] border"
+        className="pointer-events-none absolute inset-x-5 sm:inset-x-16 inset-y-5 sm:inset-y-6 rounded-[38px] sm:rounded-[102px] border"
       />
+
+      {/* Subtle Pulsing & Flowing Turn-Direction Track Around Oval Table */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 sm:inset-x-14 inset-y-3 sm:inset-y-4 z-[2]"
+      >
+        <svg
+          viewBox="0 0 400 220"
+          preserveAspectRatio="none"
+          className="w-full h-full overflow-visible"
+          fill="none"
+        >
+          <rect
+            x="4"
+            y="4"
+            width="392"
+            height="212"
+            rx="78"
+            ry="78"
+            stroke={flowColor}
+            strokeOpacity="0.42"
+            strokeWidth="2.2"
+            strokeDasharray="10 14"
+            strokeLinecap="round"
+            className={
+              isClockwise ? 'animate-turn-flow-cw' : 'animate-turn-flow-ccw'
+            }
+          />
+        </svg>
+
+        {/* 4 Subtle Pulsing Directional Chevrons (Top, Right, Bottom, Left) */}
+        {/* Top Edge: Right for CW, Left for CCW */}
+        <div
+          style={{ color: flowColor }}
+          className="absolute -top-2.5 left-1/2 -translate-x-1/2 animate-turn-arrow-pulse flex items-center gap-0.5 text-[11px] sm:text-xs font-black tracking-tighter drop-shadow-[0_0_6px_rgba(0,0,0,0.9)]"
+        >
+          {isClockwise ? '› › ›' : '‹ ‹ ‹'}
+        </div>
+
+        {/* Bottom Edge: Left for CW, Right for CCW */}
+        <div
+          style={{ color: flowColor, animationDelay: '1.1s' }}
+          className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 animate-turn-arrow-pulse flex items-center gap-0.5 text-[11px] sm:text-xs font-black tracking-tighter drop-shadow-[0_0_6px_rgba(0,0,0,0.9)]"
+        >
+          {isClockwise ? '‹ ‹ ‹' : '› › ›'}
+        </div>
+
+        {/* Left Edge: Up for CW, Down for CCW */}
+        <div
+          style={{ color: flowColor, animationDelay: '0.55s' }}
+          className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 animate-turn-arrow-pulse flex flex-col items-center leading-[0.65] text-[11px] sm:text-xs font-black drop-shadow-[0_0_6px_rgba(0,0,0,0.9)]"
+        >
+          <span className={isClockwise ? '-rotate-90' : 'rotate-90'}>››</span>
+        </div>
+
+        {/* Right Edge: Down for CW, Up for CCW */}
+        <div
+          style={{ color: flowColor, animationDelay: '1.65s' }}
+          className="absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 animate-turn-arrow-pulse flex flex-col items-center leading-[0.65] text-[11px] sm:text-xs font-black drop-shadow-[0_0_6px_rgba(0,0,0,0.9)]"
+        >
+          <span className={isClockwise ? 'rotate-90' : '-rotate-90'}>››</span>
+        </div>
+      </div>
 
       {/* UNMISTAKABLE Active Turn Indicator Plaque (Avatar + Large Name + Timer + Direction) */}
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 max-w-xl">
@@ -283,7 +349,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
       {/* Center Felt: 3D Stacked Draw Deck & Animated Flying Discard Pile */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 flex items-center justify-center gap-5 sm:gap-12 py-1"
+        className="relative z-10 flex items-center justify-center gap-4 sm:gap-12 py-0.5 sm:py-1"
       >
         {/* 3D Stacked Draw Deck */}
         <div className="flex flex-col items-center gap-1.5">

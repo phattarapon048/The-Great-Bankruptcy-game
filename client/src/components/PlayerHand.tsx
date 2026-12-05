@@ -506,7 +506,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
       <div
         ref={railRef}
         className={[
-          'w-full bg-mahogany-rail border-t-2 pb-2.5 pt-2 px-3 relative z-30 transition-all duration-300',
+          'w-full bg-mahogany-rail border-t-2 pb-safe sm:pb-2.5 pt-1.5 sm:pt-2 px-2 sm:px-3 relative z-30 transition-all duration-300',
           isMyTurn
             ? 'border-amber-300 shadow-[0_-10px_38px_rgba(251,191,36,0.42)]'
             : 'border-[#D4AF37]/70 shadow-[0_-14px_34px_rgba(0,0,0,0.75)]',
@@ -518,9 +518,12 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           !selectedCard &&
           !walletSelected &&
           !dragInfo && (
-            <div className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40">
-              <span className="px-3.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[11px] font-black border border-white shadow-[0_0_18px_rgba(251,191,36,0.9)] whitespace-nowrap">
-                ⚡ ถึงตาคุณแล้ว! ลากการ์ดขึ้นโต๊ะ หรือแตะ 2 ครั้งเพื่อลง
+            <div className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 max-w-[94vw]">
+              <span className="inline-block px-3 sm:px-3.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[10px] sm:text-[11px] font-black border border-white shadow-[0_0_18px_rgba(251,191,36,0.9)] whitespace-nowrap">
+                <span className="sm:hidden">⚡ ตาคุณแล้ว! ลากขึ้นหรือแตะ 2 ที</span>
+                <span className="hidden sm:inline">
+                  ⚡ ถึงตาคุณแล้ว! ลากการ์ดขึ้นโต๊ะ หรือแตะ 2 ครั้งเพื่อลง
+                </span>
               </span>
             </div>
           )}
@@ -565,7 +568,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                   <button
                     type="button"
                     onClick={() => onConfirmPlaySelected(selectedCard)}
-                    className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] hover:brightness-110 text-[#1A110B] font-extrabold text-xs flex items-center gap-1 shadow-md"
+                    className="px-4 py-2.5 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] hover:brightness-110 active:scale-95 text-[#1A110B] font-extrabold text-xs flex items-center gap-1 shadow-md"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     ลงเลย
@@ -675,12 +678,12 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               disabled={!me?.alive}
               onClick={onOpenBlackMarket}
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#4B141D] to-[#26080E] hover:brightness-125 disabled:opacity-40 text-[#FFF0B3] font-bold text-xs flex items-center gap-1.5 border border-[#D4AF37]/80 shadow-lg"
+              className="px-3 py-2 sm:py-2 rounded-xl bg-gradient-to-b from-[#4B141D] to-[#26080E] hover:brightness-125 active:scale-95 disabled:opacity-40 text-[#FFF0B3] font-bold text-xs flex items-center gap-1.5 border border-[#D4AF37]/80 shadow-lg"
             >
               <Briefcase className="w-3.5 h-3.5 text-[#F5D76E]" />
               ตลาดมืด
@@ -691,7 +694,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               disabled={!canDrawNow}
               onClick={onDraw}
               className={[
-                'px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all border',
+                'px-3.5 py-2 sm:px-3.5 sm:py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition-all active:scale-95 border',
                 canDrawNow
                   ? state.pendingDraws > 0
                     ? 'bg-gradient-to-r from-red-600 to-orange-600 hover:brightness-110 text-white border-[#F5D76E] shadow-lg shadow-red-900/50 animate-pulse-urgent'
@@ -718,7 +721,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               ไม่มีการ์ดเหลือในมือ — กดปุ่ม "จั่วจบเทิร์น" ด้านบน
             </div>
           ) : (
-            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1.5 overflow-x-auto overflow-y-hidden custom-scroll pt-12 pb-3 px-2">
+            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1.5 overflow-x-auto overflow-y-hidden snap-x snap-proximity custom-scroll pt-10 sm:pt-12 pb-2 sm:pb-3 px-1.5 sm:px-2">
               {skillAndDefenseCards.map((card, idx) => {
                 const isBeingDragged = dragInfo?.card.id === card.id;
                 const isSelected = !isBeingDragged && selectedCardId === card.id;
@@ -886,7 +889,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                           : 'กระเป๋าทุนรวม — แตะดูเหรียญ แตะซ้ำเปิดตลาดมืด'
                       }
                       className={[
-                        'group relative w-[122px] h-[172px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] transition-all select-none text-left',
+                        'group relative w-[104px] h-[150px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] transition-all select-none text-left snap-center',
                         isWalletInterrupt
                           ? 'animate-interrupt-gold'
                           : walletSelected

@@ -174,8 +174,8 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                   className={[
                     `rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center shadow-xl border-2 transition-all relative z-10`,
                     crowded
-                      ? 'w-9 h-9 sm:w-11 sm:h-11 text-base sm:text-xl'
-                      : 'w-11 h-11 sm:w-14 sm:h-14 text-xl sm:text-2xl',
+                      ? 'w-8 h-8 sm:w-11 sm:h-11 text-sm sm:text-xl'
+                      : 'w-9 h-9 sm:w-14 sm:h-14 text-lg sm:text-2xl',
                     isTurn
                       ? 'border-white ring-4 ring-amber-400/80 animate-gold-halo'
                       : !p.alive
@@ -227,8 +227,8 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               {/* Nameplate Pill */}
               <div
                 className={[
-                  '-mt-1.5 px-2.5 py-0.5 rounded-full border text-center shadow-lg backdrop-blur-sm relative z-20',
-                  crowded ? 'max-w-[82px] sm:max-w-[112px]' : 'max-w-[104px] sm:max-w-[132px]',
+                  '-mt-1.5 px-2 sm:px-2.5 py-0.5 rounded-full border text-center shadow-lg backdrop-blur-sm relative z-20',
+                  crowded ? 'max-w-[70px] sm:max-w-[112px]' : 'max-w-[84px] sm:max-w-[132px]',
                   isTurn
                     ? 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 border-white text-[#1A110B] shadow-amber-500/50'
                     : !p.alive
@@ -237,7 +237,7 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                 ].join(' ')}
               >
                 <div
-                  className={`text-[10px] sm:text-[11px] font-extrabold truncate leading-tight ${
+                  className={`text-[9.5px] sm:text-[11px] font-extrabold truncate leading-tight ${
                     !p.alive ? 'line-through' : ''
                   }`}
                 >

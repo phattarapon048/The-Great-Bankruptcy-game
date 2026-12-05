@@ -140,6 +140,7 @@ export const CardBack: React.FC<CardBackProps> = ({
   }
 
   const isChristmas = effectiveTheme === 'christmas_gala';
+  const isSakura = effectiveTheme === 'sakura_yakuza';
   const lineHex = isChristmas ? '#FFFFFF' : pal.borderHex;
 
   const sizeClass =
@@ -154,7 +155,9 @@ export const CardBack: React.FC<CardBackProps> = ({
         borderColor: isChristmas ? '#FFFFFF' : pal.borderHex,
         boxShadow: isChristmas
           ? 'inset 0 0 0 5px #15803D, 0 12px 24px rgba(0,0,0,0.65)'
-          : undefined,
+          : isSakura
+            ? 'inset 0 0 0 3px rgba(245, 215, 110, 0.42), 0 12px 24px rgba(0,0,0,0.65)'
+            : undefined,
       }}
       className={[
         'relative select-none border-[3px] shadow-xl overflow-hidden',
@@ -183,7 +186,80 @@ export const CardBack: React.FC<CardBackProps> = ({
           </linearGradient>
           <path id={`textArcTop_${arcId}`} d="M 24 102 A 46 46 0 0 1 116 102" />
           <path id={`textArcBot_${arcId}`} d="M 112 108 A 42 42 0 0 1 28 108" />
+          {isSakura && (
+            <pattern
+              id={`seigaiha_${arcId}`}
+              width="24"
+              height="14"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M0 14 A12 12 0 0 1 24 14 M4 14 A8 8 0 0 1 20 14 M8 14 A4 4 0 0 1 16 14"
+                fill="none"
+                stroke="#F9A8D4"
+                strokeOpacity="0.16"
+                strokeWidth="0.9"
+              />
+            </pattern>
+          )}
         </defs>
+
+        {/* Sakura Yakuza Bespoke Japanese Seigaiha Waves, Torii Silhouette & Blooming Branches */}
+        {isSakura && (
+          <g>
+            {/* Traditional Japanese Seigaiha Wave Texture */}
+            <rect
+              x="8"
+              y="8"
+              width="124"
+              height="184"
+              rx="8"
+              fill={`url(#seigaiha_${arcId})`}
+            />
+            {/* Subtle Golden Torii Gate Arch at Top */}
+            <g opacity="0.28" stroke="#F5D76E" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M44 42 Q70 36 96 42" />
+              <line x1="49" y1="47" x2="91" y2="47" />
+              <line x1="56" y1="42" x2="54" y2="62" />
+              <line x1="84" y1="42" x2="86" y2="62" />
+            </g>
+            {/* Top-Left & Bottom-Right Sakura Branches */}
+            <path
+              d="M12 54 Q30 42 46 30 M25 46 Q29 55 36 58"
+              stroke="#F5D76E"
+              strokeOpacity="0.55"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M128 146 Q110 158 94 170 M114 154 Q108 145 102 142"
+              stroke="#F5D76E"
+              strokeOpacity="0.55"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            {/* Drifting Sakura Petals */}
+            {[
+              { x: 26, y: 40, r: -25 },
+              { x: 37, y: 57, r: 35 },
+              { x: 112, y: 58, r: 20 },
+              { x: 26, y: 144, r: -40 },
+              { x: 112, y: 158, r: 28 },
+              { x: 100, y: 142, r: -18 },
+            ].map((p, i) => (
+              <ellipse
+                key={i}
+                cx={p.x}
+                cy={p.y}
+                rx="4.2"
+                ry="2.2"
+                transform={`rotate(${p.r} ${p.x} ${p.y})`}
+                fill="#F9A8D4"
+                fillOpacity="0.82"
+              />
+            ))}
+          </g>
+        )}
 
         {/* Christmas White Outer Edge -> Green Frame -> Red Inner Panel -> Crisp White Lines */}
         {isChristmas && (

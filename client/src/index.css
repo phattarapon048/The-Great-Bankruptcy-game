@@ -764,3 +764,47 @@
 .animate-fx-radar { animation: fx-radar-sweep 1.2s linear infinite; }
 .animate-fx-holo-l { animation: fx-holo-left 1.2s ease-in-out forwards; }
 .animate-fx-holo-r { animation: fx-holo-right 1.2s ease-in-out forwards; }
+
+/* Animated Turn-Direction Flow Track Around Poker Oval */
+@keyframes turn-flow-cw {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -72;
+  }
+}
+
+@keyframes turn-flow-ccw {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 72;
+  }
+}
+
+@keyframes turn-arrow-pulse {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.08);
+  }
+}
+
+.animate-turn-flow-cw {
+  animation: turn-flow-cw 3.2s linear infinite;
+}
+.animate-turn-flow-ccw {
+  animation: turn-flow-ccw 3.2s linear infinite;
+}
+.animate-turn-arrow-pulse {
+  animation: turn-arrow-pulse 2.2s ease-in-out infinite;
+}
+
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}

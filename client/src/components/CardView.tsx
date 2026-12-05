@@ -90,14 +90,15 @@ export const CARD_FRONT_THEMES: Record<TableThemeId, CardFrontThemeStyle> = {
   sakura_yakuza: {
     bodyStyle: {
       background:
-        'radial-gradient(circle at 80% 20%, rgba(249,168,212,0.16), transparent 55%), linear-gradient(160deg, #32122A 0%, #1E0B26 55%, #110618 100%)',
+        'radial-gradient(circle at 82% 18%, rgba(251,207,232,0.26), transparent 46%), radial-gradient(circle at 18% 82%, rgba(244,114,182,0.18), transparent 52%), radial-gradient(1.5px 1.5px at 26% 42%, rgba(253,224,71,0.55), transparent), linear-gradient(160deg, #3D122E 0%, #240B29 52%, #13061B 100%)',
     },
-    innerBorder: 'rgba(249, 168, 212, 0.8)',
-    cornerColor: '#F9A8D4',
-    titleBoxClass: 'bg-[#FFF5F9] border border-pink-300',
-    titleTextClass: 'text-[#2D0E24]',
-    footerBorder: 'rgba(249, 168, 212, 0.35)',
-    footerTextClass: 'text-pink-200/85',
+    innerBorder: 'rgba(249, 168, 212, 0.85)',
+    cornerColor: '#F5D76E',
+    titleBoxClass:
+      'bg-gradient-to-b from-[#FFF9FB] via-[#FFF0F6] to-[#FCE1EC] border border-[#E8B460] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_rgba(0,0,0,0.25)]',
+    titleTextClass: 'text-[#3B0F26]',
+    footerBorder: 'rgba(245, 215, 110, 0.45)',
+    footerTextClass: 'text-pink-200',
     diamondBg: '#F9A8D4',
   },
   christmas_gala: {
@@ -266,10 +267,10 @@ export const CardView: React.FC<CardViewProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'w-[104px] h-[148px] p-[2.5px] rounded-xl'
+      ? 'w-[96px] h-[138px] p-[2.5px] rounded-xl'
       : size === 'lg'
         ? 'w-[244px] min-h-[346px] p-[3px] rounded-2xl'
-        : 'w-[122px] h-[172px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl';
+        : 'w-[104px] h-[150px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl snap-center';
 
   const innerPadding =
     size === 'sm'
@@ -348,6 +349,88 @@ export const CardView: React.FC<CardViewProps> = ({
               <circle cx="19" cy="173" r="1.9" fill="#FCA5A5" />
               <circle cx="115" cy="171" r="2.2" fill="#EF4444" />
               <circle cx="111" cy="173" r="1.9" fill="#FCA5A5" />
+            </g>
+          </svg>
+        )}
+
+        {/* Deluxe Sakura Yakuza Japanese Seigaiha Waves, Blossoms & Red Hanko Seal */}
+        {themeId === 'sakura_yakuza' && (
+          <svg
+            viewBox="0 0 130 185"
+            className="pointer-events-none absolute inset-0 w-full h-full opacity-55"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {/* Delicate Japanese Inner Gold Rim */}
+            <rect
+              x="4"
+              y="4"
+              width="122"
+              height="177"
+              rx="8"
+              stroke="#F5D76E"
+              strokeOpacity="0.38"
+              strokeWidth="0.9"
+            />
+            {/* Seigaiha Scallop Waves Along Lower Background */}
+            <g stroke="#F9A8D4" strokeOpacity="0.28" strokeWidth="1">
+              <path d="M4 156 A18 18 0 0 1 40 156 A18 18 0 0 1 76 156 A18 18 0 0 1 112 156 A18 18 0 0 1 130 156" />
+              <path d="M10 156 A12 12 0 0 1 34 156 M46 156 A12 12 0 0 1 70 156 M82 156 A12 12 0 0 1 106 156" />
+              <path d="M-12 170 A18 18 0 0 1 24 170 A18 18 0 0 1 60 170 A18 18 0 0 1 96 170 A18 18 0 0 1 132 170" />
+            </g>
+            {/* Graceful Sakura Branch & Blossoms in Upper-Right */}
+            <path
+              d="M126 64 Q108 72 95 86 M112 71 Q106 64 101 60"
+              stroke="#F5D76E"
+              strokeOpacity="0.65"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+            />
+            <g transform="translate(108 72)" fill="#F9A8D4" fillOpacity="0.82">
+              <circle cx="0" cy="-4.2" r="2.6" />
+              <circle cx="4" cy="-1.3" r="2.6" />
+              <circle cx="2.5" cy="3.4" r="2.6" />
+              <circle cx="-2.5" cy="3.4" r="2.6" />
+              <circle cx="-4" cy="-1.3" r="2.6" />
+              <circle cx="0" cy="0" r="1.7" fill="#FDE047" />
+            </g>
+            {/* Drifting Sakura Petals */}
+            <ellipse
+              cx="22"
+              cy="84"
+              rx="4"
+              ry="2"
+              transform="rotate(-32 22 84)"
+              fill="#FBCFE8"
+              fillOpacity="0.72"
+            />
+            <ellipse
+              cx="104"
+              cy="126"
+              rx="3.8"
+              ry="1.9"
+              transform="rotate(26 104 126)"
+              fill="#F9A8D4"
+              fillOpacity="0.72"
+            />
+            {/* Miniature Crimson Japanese Hanko Seal Stamp (Bottom-Left) */}
+            <g transform="translate(11 146)" opacity="0.85">
+              <rect
+                x="0"
+                y="0"
+                width="13"
+                height="13"
+                rx="2"
+                fill="#B91C1C"
+                stroke="#FCA5A5"
+                strokeWidth="0.9"
+              />
+              <path
+                d="M3.5 4.2 H9.5 M6.5 3 V10.2 M4 7.2 H9"
+                stroke="#FFF1F2"
+                strokeWidth="1.1"
+                strokeLinecap="round"
+              />
             </g>
           </svg>
         )}
