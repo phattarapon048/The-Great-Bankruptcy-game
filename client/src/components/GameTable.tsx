@@ -3,6 +3,7 @@ import {
   HelpCircle,
   LogOut,
   MessageSquare,
+  Music,
   ShieldCheck,
   Skull,
   TrendingDown,
@@ -93,6 +94,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [visibleBannerId, setVisibleBannerId] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const [muted, setMuted] = useState<boolean>(sound.isMuted());
+  const [bgmOn, setBgmOn] = useState<boolean>(sound.isBgmEnabled());
 
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
@@ -181,6 +183,12 @@ export const GameTable: React.FC<GameTableProps> = ({
     setMuted(next);
   };
 
+  const toggleBgm = () => {
+    const next = !bgmOn;
+    sound.setBgmEnabled(next);
+    setBgmOn(next);
+  };
+
   const executePlayCard = async (card: Card) => {
     setSelectedCardId(null);
 
@@ -258,13 +266,27 @@ export const GameTable: React.FC<GameTableProps> = ({
 
           <button
             type="button"
+            onClick={toggleBgm}
+            className={`px-2 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 ${
+              bgmOn && !muted
+                ? 'bg-[#2B130B] hover:bg-[#3B1B10] border-[#D4AF37]/65 text-[#F5D76E]'
+                : 'bg-[#170A06] border-stone-700 text-stone-500'
+            }`}
+            title={bgmOn ? 'ปิดเพลงพื้นหลัง (Jazz Lounge)' : 'เปิดเพลงพื้นหลัง (Jazz Lounge)'}
+          >
+            <Music className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">{bgmOn && !muted ? 'เพลง' : 'ปิดเพลง'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleMute}
             className={`p-1.5 rounded-xl border ${
               muted
                 ? 'bg-[#170A06] border-stone-700 text-stone-500'
                 : 'bg-[#2B130B] hover:bg-[#3B1B10] border-[#D4AF37]/45 text-emerald-300'
             }`}
-            title={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
+            title={muted ? 'เปิดเสียงทั้งหมด' : 'ปิดเสียงทั้งหมด'}
           >
             {muted ? (
               <VolumeX className="w-4 h-4" />

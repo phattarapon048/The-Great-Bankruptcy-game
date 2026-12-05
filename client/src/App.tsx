@@ -36,6 +36,26 @@ export const App: React.FC = () => {
     toastTimerRef.current = setTimeout(() => setErrorToast(null), 4000);
   }, []);
 
+  // Unlock Web Audio & gently start 1920s Lounge Jazz BGM on first user gesture
+  useEffect(() => {
+    const unlock = () => {
+      sound.unlockAndStartBgm();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // Shift BGM mood smoothly when draw debt or bankruptcy crisis hits
+  useEffect(() => {
+    const isTense =
+      Boolean(gameState?.pendingDefuse) || (gameState?.pendingDraws ?? 0) >= 2;
+    sound.setBgmIntensity(isTense ? 'tense' : 'chill');
+  }, [gameState?.pendingDefuse, gameState?.pendingDraws]);
+
   useEffect(() => {
     const attemptReconnect = async () => {
       const saved = loadSession();

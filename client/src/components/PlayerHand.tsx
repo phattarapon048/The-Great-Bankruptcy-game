@@ -680,14 +680,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                           : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
                     ].join(' ')}
                   >
-                    {isSelected && playability.canPlay && (
-                      <div className="pointer-events-none absolute -top-6 inset-x-0 flex justify-center z-40">
-                        <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] text-[9.5px] font-black shadow-lg border border-[#FFF0B3] whitespace-nowrap">
-                          ลากวาง / แตะซ้ำ!
-                        </span>
-                      </div>
-                    )}
-
                     <CardView
                       card={card}
                       size="md"
@@ -735,14 +727,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                         : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
                     ].join(' ')}
                   >
-                    {walletSelected && (
-                      <div className="pointer-events-none absolute -top-6 inset-x-0 flex justify-center z-40">
-                        <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] text-[9.5px] font-black shadow-lg border border-[#FFF0B3] whitespace-nowrap">
-                          แตะซ้ำเปิดตลาดมืด!
-                        </span>
-                      </div>
-                    )}
-
                     {/* 3D Stacked Thickness Behind Wallet Card */}
                     {Array.from({ length: walletStackLayers }).map((_, lIdx) => {
                       const shift = (walletStackLayers - lIdx) * 3;
