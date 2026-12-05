@@ -119,7 +119,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
       setDrawFlyAnim({ key, dest });
       setTimeout(() => {
         setDrawFlyAnim((cur) => (cur?.key === key ? null : cur));
-      }, 560);
+      }, 1100);
     }
     prevDeckCountRef.current = state.drawDeckCount;
     prevTurnPlayerRef.current = state.currentTurnPlayerId;

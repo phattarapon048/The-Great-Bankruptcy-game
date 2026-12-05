@@ -118,7 +118,8 @@ export const CardBack: React.FC<CardBackProps> = ({
       <div
         style={{
           ...pal.bgStyle,
-          borderColor: pal.borderHex,
+          borderColor: isXmas ? '#FFFFFF' : pal.borderHex,
+          boxShadow: isXmas ? 'inset 0 0 0 2px #15803D' : undefined,
         }}
         className={[
           'w-[18px] h-[25px] rounded-[3px] border-2 shadow-sm relative overflow-hidden flex items-center justify-center',
@@ -127,7 +128,7 @@ export const CardBack: React.FC<CardBackProps> = ({
       >
         <div
           style={{ borderColor: isXmas ? '#FFFFFF' : pal.borderHex }}
-          className="w-[12px] h-[19px] border opacity-80 rounded-[1px] flex items-center justify-center"
+          className="w-[12px] h-[19px] border opacity-85 rounded-[1px] flex items-center justify-center"
         >
           <div
             style={{ borderColor: pal.gradStart }}
@@ -150,9 +151,9 @@ export const CardBack: React.FC<CardBackProps> = ({
     <div
       style={{
         ...pal.bgStyle,
-        borderColor: pal.borderHex,
+        borderColor: isChristmas ? '#FFFFFF' : pal.borderHex,
         boxShadow: isChristmas
-          ? 'inset 0 0 0 4px #15803D, 0 12px 24px rgba(0,0,0,0.65)'
+          ? 'inset 0 0 0 5px #15803D, 0 12px 24px rgba(0,0,0,0.65)'
           : undefined,
       }}
       className={[
@@ -184,7 +185,7 @@ export const CardBack: React.FC<CardBackProps> = ({
           <path id={`textArcBot_${arcId}`} d="M 112 108 A 42 42 0 0 1 28 108" />
         </defs>
 
-        {/* Christmas Green Outer Band -> Red Inner Panel -> Crisp White Lines */}
+        {/* Christmas White Outer Edge -> Green Frame -> Red Inner Panel -> Crisp White Lines */}
         {isChristmas && (
           <rect
             x="4"
@@ -194,7 +195,7 @@ export const CardBack: React.FC<CardBackProps> = ({
             rx="10"
             fill="none"
             stroke="#15803D"
-            strokeWidth="6"
+            strokeWidth="7"
           />
         )}
 

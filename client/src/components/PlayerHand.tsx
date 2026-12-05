@@ -19,6 +19,10 @@ import {
   isSkillCard,
 } from '../../../shared/cards';
 import { getAvatarById } from '../../../shared/avatars';
+import {
+  findExactCoinSubset,
+  formatCoinSelectionSummary,
+} from '../../../shared/coins';
 import { useTheme } from '../theme';
 import { CARD_FRONT_THEMES, CardView } from './CardView';
 
@@ -41,6 +45,9 @@ interface PlayerHandProps {
   selectedCardId: string | null;
   onTapCard: (card: Card) => void;
   onConfirmPlaySelected: (card: Card) => void;
+  onInterruptStop: (cardId: string) => void;
+  onInterruptMirror: (card: Card) => void;
+  onInterruptBribeStop: (coinCardIds: string[]) => void;
   onClearSelection: () => void;
   onDragStateChange: (info: DraggingCardInfo | null) => void;
   onDraw: () => void;
@@ -77,10 +84,48 @@ export function getCardPlayability(
     return { canPlay: false, disabledReason: 'การ์ดล้มละลายไม่สามารถถือเล่นได้' };
   }
 
-  if (card.type === 'STOP' || card.type === 'MIRROR') {
+  if (card.type === 'STOP') {
+    if (state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow) {
+      const topItem =
+        state.actionWindow.stack[state.actionWindow.stack.length - 1];
+      if (topItem && topItem.actorId !== state.myId) {
+        return {
+          canPlay: true,
+          extraHint: '⚡ แตะหรือลากขึ้นโต๊ะเพื่อขัดขวางสกิลนี้ทันที!',
+        };
+      }
+      return {
+        canPlay: false,
+        disabledReason: 'ไม่สามารถขัดขวางการ์ดที่ตัวเองเพิ่งลงได้',
+      };
+    }
     return {
       canPlay: false,
-      disabledReason: `การ์ด "${card.name}" ใช้กดลงแทรกผ่านแถบ Action Window เท่านั้น`,
+      disabledReason: `การ์ด "${card.name}" จะเด้งกระพริบให้กดใช้ทันทีที่มีคนเล่นสกิล`,
+    };
+  }
+
+  if (card.type === 'MIRROR') {
+    if (state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow) {
+      const aw = state.actionWindow;
+      if (
+        !aw.isCurrentlyCanceled &&
+        aw.isMirrorable &&
+        aw.currentEffectiveTargetId === state.myId
+      ) {
+        return {
+          canPlay: true,
+          extraHint: '🪞 แตะหรือลากขึ้นโต๊ะเพื่อสะท้อนสกิลนี้ใส่คนอื่น!',
+        };
+      }
+      return {
+        canPlay: false,
+        disabledReason: 'การ์ดสะท้อนกลับใช้ได้เฉพาะเมื่อคุณตกเป็นเป้าหมายของสกิลโจมตี',
+      };
+    }
+    return {
+      canPlay: false,
+      disabledReason: `การ์ด "${card.name}" จะเด้งกระพริบให้กดใช้ทันทีเมื่อคุณโดนเล็งเป้า`,
     };
   }
 
@@ -121,7 +166,7 @@ export function getCardPlayability(
   if (state.pendingDraws > 0 && BLOCKED_BY_DRAW_DEBT.has(effectiveType)) {
     return {
       canPlay: false,
-      disabledReason: `ติดโทษจั่วสะสม +${state.pendingDraws} ห้ามใช้ "${CARD_DEFINITIONS[effectiveType].name}" หนีโทษ! (ต้องจั่วให้ครบ หรือทบด้วย "โดน +2 กูไปดิ")`,
+      disabledReason: `ติดโทษจั่วสะสม +${state.pendingDraws} ห้ามใช้ "${CARD_DEFINITIONS[effectiveType].name}" หนีโทษ! (ต้องจั่วให้ครบ หรือทบด้วย "โจมตี +2")`,
       extraHint,
     };
   }
@@ -141,6 +186,9 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   selectedCardId,
   onTapCard,
   onConfirmPlaySelected,
+  onInterruptStop,
+  onInterruptMirror,
+  onInterruptBribeStop,
   onClearSelection,
   onDragStateChange,
   onDraw,
@@ -150,6 +198,34 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   const walletFront = CARD_FRONT_THEMES[themeId] ?? CARD_FRONT_THEMES.wallstreet_vip;
   const me = state.players.find((p) => p.id === state.myId);
   const myAvatar = getAvatarById(me?.avatarId);
+
+  const isActionWindow =
+    state.turnSubPhase === 'ACTION_WINDOW' && Boolean(state.actionWindow);
+  const awTopItem = state.actionWindow?.stack[state.actionWindow.stack.length - 1];
+  const isAwTopActor = awTopItem?.actorId === state.myId;
+  const canInterruptStop =
+    isActionWindow && Boolean(me?.alive) && !isAwTopActor;
+  const canInterruptMirror =
+    isActionWindow &&
+    Boolean(me?.alive) &&
+    Boolean(state.actionWindow) &&
+    !state.actionWindow!.isCurrentlyCanceled &&
+    state.actionWindow!.isMirrorable &&
+    state.actionWindow!.currentEffectiveTargetId === state.myId;
+  const exact5Coins = useMemo(
+    () => findExactCoinSubset(state.myHand, 5),
+    [state.myHand]
+  );
+  const coin5Summary = useMemo(
+    () =>
+      exact5Coins ? formatCoinSelectionSummary(state.myHand, exact5Coins) : '',
+    [state.myHand, exact5Coins]
+  );
+  const canInterruptBribeStop =
+    isActionWindow &&
+    Boolean(me?.alive) &&
+    !isAwTopActor &&
+    Boolean(exact5Coins);
 
   const railRef = useRef<HTMLDivElement | null>(null);
   const suppressNextClickRef = useRef(false);
@@ -167,7 +243,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     prevHandIdsRef.current = new Set(state.myHand.map((c) => c.id));
     if (added.length > 0 && prev.size > 0) {
       setNewlyDrawnIds(new Set(added));
-      const t = setTimeout(() => setNewlyDrawnIds(new Set()), 900);
+      const t = setTimeout(() => setNewlyDrawnIds(new Set()), 1200);
       return () => clearTimeout(t);
     }
   }, [state.myHand]);
@@ -379,6 +455,11 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   };
 
   const handleTapWallet = () => {
+    if (canInterruptBribeStop && exact5Coins) {
+      setWalletSelected(false);
+      onInterruptBribeStop(exact5Coins);
+      return;
+    }
     if (walletSelected) {
       setWalletSelected(false);
       onOpenBlackMarket();
@@ -637,12 +718,20 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               ไม่มีการ์ดเหลือในมือ — กดปุ่ม "จั่วจบเทิร์น" ด้านบน
             </div>
           ) : (
-            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1.5 overflow-x-auto overflow-y-hidden custom-scroll pt-9 pb-3 px-2">
+            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1.5 overflow-x-auto overflow-y-hidden custom-scroll pt-12 pb-3 px-2">
               {skillAndDefenseCards.map((card, idx) => {
                 const isBeingDragged = dragInfo?.card.id === card.id;
                 const isSelected = !isBeingDragged && selectedCardId === card.id;
                 const isJustDrawn = newlyDrawnIds.has(card.id);
                 const playability = getCardPlayability(card, state, isMyTurn);
+
+                const isStopInterrupt =
+                  card.type === 'STOP' && canInterruptStop;
+                const isMirrorInterrupt =
+                  card.type === 'MIRROR' && canInterruptMirror;
+                const isInterruptReady = isStopInterrupt || isMirrorInterrupt;
+                const isDimmedByWindow = isActionWindow && !isInterruptReady;
+
                 const isDebtBlocked =
                   state.pendingDraws > 0 &&
                   isMyTurn &&
@@ -654,12 +743,14 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                 const mid = (totalFanSlots - 1) / 2;
                 const offset = idx - mid;
                 const angle =
-                  isSelected || totalFanSlots <= 1
+                  isSelected || isInterruptReady || totalFanSlots <= 1
                     ? 0
                     : Math.max(-7, Math.min(7, offset * 1.8));
-                const liftY = isSelected
-                  ? -22
-                  : Math.min(8, Math.abs(offset) * 1.4);
+                const liftY = isInterruptReady
+                  ? -28
+                  : isSelected
+                    ? -22
+                    : Math.min(8, Math.abs(offset) * 1.4);
 
                 return (
                   <div
@@ -678,25 +769,53 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                         : '',
                       isBeingDragged
                         ? 'opacity-25 scale-95'
-                        : isSelected
-                          ? 'z-30 scale-105'
-                          : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
+                        : isInterruptReady
+                          ? 'z-40 scale-[1.07]'
+                          : isSelected
+                            ? 'z-30 scale-105'
+                            : isDimmedByWindow
+                              ? 'opacity-45 grayscale-[30%]'
+                              : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
                     ].join(' ')}
                   >
+                    {/* Glowing Floating Action Badge Above Usable Interrupt Cards */}
+                    {isInterruptReady && (
+                      <div
+                        className={[
+                          'pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide border shadow-lg animate-bounce',
+                          isStopInterrupt
+                            ? 'bg-gradient-to-r from-rose-600 to-red-500 text-white border-rose-200 shadow-rose-500/60'
+                            : 'bg-gradient-to-r from-sky-400 to-cyan-300 text-slate-950 border-white shadow-sky-400/60',
+                        ].join(' ')}
+                      >
+                        {isStopInterrupt ? '⚡ กดขัดขวาง!' : '🪞 กดสะท้อน!'}
+                      </div>
+                    )}
+
                     <CardView
                       card={card}
                       size="md"
-                      selected={isSelected}
+                      selected={isSelected || isInterruptReady}
                       disabled={isDebtBlocked}
                       disabledReason={playability.disabledReason}
                       playableHighlight={playability.canPlay}
-                      className={
+                      className={[
                         isJustDrawn
                           ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]'
-                          : ''
-                      }
+                          : '',
+                        isStopInterrupt ? 'animate-interrupt-rose' : '',
+                        isMirrorInterrupt ? 'animate-interrupt-sky' : '',
+                      ].join(' ')}
                       onClick={() => {
                         if (suppressNextClickRef.current) return;
+                        if (isStopInterrupt) {
+                          onInterruptStop(card.id);
+                          return;
+                        }
+                        if (isMirrorInterrupt) {
+                          onInterruptMirror(card);
+                          return;
+                        }
                         onTapCard(card);
                       }}
                     />
@@ -709,13 +828,17 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                 const idx = skillAndDefenseCards.length;
                 const mid = (totalFanSlots - 1) / 2;
                 const offset = idx - mid;
+                const isWalletInterrupt = canInterruptBribeStop;
+                const isWalletDimmed = isActionWindow && !isWalletInterrupt;
                 const angle =
-                  walletSelected || totalFanSlots <= 1
+                  walletSelected || isWalletInterrupt || totalFanSlots <= 1
                     ? 0
                     : Math.max(-7, Math.min(7, offset * 1.8));
-                const liftY = walletSelected
-                  ? -22
-                  : Math.min(8, Math.abs(offset) * 1.4);
+                const liftY = isWalletInterrupt
+                  ? -26
+                  : walletSelected
+                    ? -22
+                    : Math.min(8, Math.abs(offset) * 1.4);
 
                 return (
                   <div
@@ -725,11 +848,21 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     }}
                     className={[
                       'shrink-0 transition-all duration-200 relative ml-1',
-                      walletSelected
-                        ? 'z-30 scale-105'
-                        : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
+                      isWalletInterrupt
+                        ? 'z-40 scale-[1.06]'
+                        : walletSelected
+                          ? 'z-30 scale-105'
+                          : isWalletDimmed
+                            ? 'opacity-45 grayscale-[30%]'
+                            : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
                     ].join(' ')}
                   >
+                    {isWalletInterrupt && (
+                      <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 border border-white shadow-lg shadow-amber-400/60 animate-bounce">
+                        💰 จ่าย 5฿ ขัด!{coin5Summary ? ` (${coin5Summary})` : ''}
+                      </div>
+                    )}
+
                     {/* 3D Stacked Thickness Behind Wallet Card */}
                     {Array.from({ length: walletStackLayers }).map((_, lIdx) => {
                       const shift = (walletStackLayers - lIdx) * 3;
@@ -747,12 +880,18 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     <button
                       type="button"
                       onClick={handleTapWallet}
-                      title="กระเป๋าทุนรวม — แตะดูเหรียญ แตะซ้ำเปิดตลาดมืด"
+                      title={
+                        isWalletInterrupt
+                          ? `กดเพื่อจ่าย 5฿ (${coin5Summary}) ขัดขวางทันที!`
+                          : 'กระเป๋าทุนรวม — แตะดูเหรียญ แตะซ้ำเปิดตลาดมืด'
+                      }
                       className={[
                         'group relative w-[122px] h-[172px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] transition-all select-none text-left',
-                        walletSelected
-                          ? 'ring-2 ring-[#FFF0B3] shadow-[0_14px_30px_rgba(212,175,55,0.55)]'
-                          : 'shadow-lg shadow-[#D4AF37]/30',
+                        isWalletInterrupt
+                          ? 'animate-interrupt-gold'
+                          : walletSelected
+                            ? 'ring-2 ring-[#FFF0B3] shadow-[0_14px_30px_rgba(212,175,55,0.55)]'
+                            : 'shadow-lg shadow-[#D4AF37]/30',
                         walletJustReceivedCoin
                           ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]'
                           : '',

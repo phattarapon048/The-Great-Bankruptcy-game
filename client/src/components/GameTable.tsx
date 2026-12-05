@@ -29,6 +29,11 @@ import {
 } from './PlayerHand';
 import { ActionWindowOverlay } from './ActionWindowOverlay';
 import {
+  ActiveSkillEffect,
+  SkillEffectKind,
+  SkillEffectOverlay,
+} from './SkillEffectOverlay';
+import {
   ChatReactionDrawer,
   FloatingReactionsOverlay,
 } from './ChatReactionDrawer';
@@ -99,10 +104,14 @@ export const GameTable: React.FC<GameTableProps> = ({
   );
   const [visibleBannerId, setVisibleBannerId] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
+  const [pickingMirrorCard, setPickingMirrorCard] = useState<Card | null>(null);
+  const [activeSkillEffect, setActiveSkillEffect] =
+    useState<ActiveSkillEffect | null>(null);
 
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
   const prevDefuseIdRef = useRef<string | null>(null);
+  const skillFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const me = state.players.find((p) => p.id === state.myId);
   const isMyTurn = state.currentTurnPlayerId === state.myId && Boolean(me?.alive);
@@ -123,18 +132,45 @@ export const GameTable: React.FC<GameTableProps> = ({
     const top = stack[stack.length - 1];
     if (top && top.id !== prevTopStackIdRef.current) {
       prevTopStackIdRef.current = top.id;
+      setPickingMirrorCard(null);
+
+      let fxKind: SkillEffectKind | null = null;
       if (top.kind === 'STOP' || top.kind === 'BM_5_STOP') {
         sound.playStopInterrupt();
+        fxKind = top.kind;
+        setShaking(true);
+        setTimeout(() => setShaking(false), 420);
       } else if (top.kind === 'MIRROR') {
         sound.playMirror();
+        fxKind = 'MIRROR';
       } else if (top.kind === 'BM_4_STEAL') {
         sound.playBlackMarket();
+        fxKind = 'BM_4_STEAL';
       } else {
         sound.playCardPlay();
+        fxKind = top.skillType ?? top.effectiveSkillType ?? null;
+        if (fxKind === 'DRAW_TWO' || fxKind === 'DISCARD_ALL') {
+          setShaking(true);
+          setTimeout(() => setShaking(false), 420);
+        }
+      }
+
+      if (fxKind) {
+        if (skillFxTimerRef.current) clearTimeout(skillFxTimerRef.current);
+        setActiveSkillEffect({
+          key: `${top.id}_${Date.now()}`,
+          kind: fxKind,
+          actorName: top.actorName,
+          targetName: top.newTargetName ?? top.targetName,
+        });
+        skillFxTimerRef.current = setTimeout(() => {
+          setActiveSkillEffect(null);
+        }, 1400);
       }
     }
     if (stack.length === 0) {
       prevTopStackIdRef.current = null;
+      setPickingMirrorCard(null);
     }
   }, [state.actionWindow]);
 
@@ -183,6 +219,18 @@ export const GameTable: React.FC<GameTableProps> = ({
 
   const executePlayCard = async (card: Card) => {
     setSelectedCardId(null);
+
+    // Handle drag-to-play of STOP or MIRROR directly during Action Window!
+    if (state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow) {
+      if (card.type === 'STOP') {
+        await onPlayCard(card.id);
+        return;
+      }
+      if (card.type === 'MIRROR') {
+        setPickingMirrorCard(card);
+        return;
+      }
+    }
 
     let effective: SkillCardType | null = null;
     if (card.type === 'MIMIC') {
@@ -408,10 +456,13 @@ export const GameTable: React.FC<GameTableProps> = ({
         </div>
       )}
 
+      {/* Bespoke Skill VFX Overlay */}
+      <SkillEffectOverlay effect={activeSkillEffect} />
+
       {/* Floating Reactions Overlay */}
       <FloatingReactionsOverlay reactions={floatingReactions} />
 
-      {/* Bottom Mahogany Rail Player Hand Tray (Drag-to-Play + Pop-up & Double-Tap) */}
+      {/* Bottom Mahogany Rail Player Hand Tray (Drag-to-Play + Pop-up & Double-Tap + Blinking Interrupts) */}
       <PlayerHand
         state={state}
         isMyTurn={isMyTurn}
@@ -419,6 +470,11 @@ export const GameTable: React.FC<GameTableProps> = ({
         selectedCardId={selectedCardId}
         onTapCard={handleTapHandCard}
         onConfirmPlaySelected={(card) => void executePlayCard(card)}
+        onInterruptStop={(cardId) => void onPlayCard(cardId)}
+        onInterruptMirror={(card) => setPickingMirrorCard(card)}
+        onInterruptBribeStop={(coinIds) =>
+          void onBlackMarket('BM_5_STOP', coinIds)
+        }
         onClearSelection={() => setSelectedCardId(null)}
         onDragStateChange={setDragInfo}
         onDraw={() => {
@@ -431,7 +487,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         }}
       />
 
-      {/* Floating Action Window Overlay */}
+      {/* Sleek Top Non-Blocking Action Window Status Strip + Compact Mirror Target Picker */}
       {state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow && (
         <ActionWindowOverlay
           actionWindow={state.actionWindow}
@@ -440,9 +496,11 @@ export const GameTable: React.FC<GameTableProps> = ({
           myAlive={Boolean(me?.alive)}
           myHand={state.myHand}
           players={state.players}
-          onPlayStop={(cardId) => onPlayCard(cardId)}
-          onPlayBribeStop={(coinIds) => onBlackMarket('BM_5_STOP', coinIds)}
-          onPlayMirror={(cardId, newTargetId) => onPlayCard(cardId, newTargetId)}
+          pickingMirrorCard={pickingMirrorCard}
+          onCancelMirrorPick={() => setPickingMirrorCard(null)}
+          onPlayMirror={(cardId, newTargetId) =>
+            onPlayCard(cardId, newTargetId)
+          }
           onPass={onPassWindow}
         />
       )}
