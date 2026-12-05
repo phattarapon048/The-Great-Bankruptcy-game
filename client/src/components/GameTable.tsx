@@ -98,7 +98,6 @@ export const GameTable: React.FC<GameTableProps> = ({
   const isMyTurn = state.currentTurnPlayerId === state.myId && Boolean(me?.alive);
   const canDrawNow = isMyTurn && state.turnSubPhase === 'ACTION';
 
-  // Sync unread chat count when chat drawer is open
   useEffect(() => {
     if (showChat) {
       setLastSeenChatCount(state.chatMessages.length);
@@ -109,7 +108,6 @@ export const GameTable: React.FC<GameTableProps> = ({
     ? 0
     : Math.max(0, state.chatMessages.length - lastSeenChatCount);
 
-  // Sound FX: Action Window & Stack changes
   useEffect(() => {
     const stack = state.actionWindow?.stack ?? [];
     const top = stack[stack.length - 1];
@@ -131,7 +129,6 @@ export const GameTable: React.FC<GameTableProps> = ({
     prevStackLenRef.current = stack.length;
   }, [state.actionWindow]);
 
-  // Sound FX: Deck draw
   useEffect(() => {
     if (state.drawDeckCount < prevDeckCountRef.current) {
       sound.playDraw();
@@ -139,7 +136,6 @@ export const GameTable: React.FC<GameTableProps> = ({
     prevDeckCountRef.current = state.drawDeckCount;
   }, [state.drawDeckCount]);
 
-  // Sound FX: Defuse crisis alert
   useEffect(() => {
     const defuseKey = state.pendingDefuse
       ? `${state.pendingDefuse.playerId}_${state.drawDeckCount}`
@@ -155,7 +151,6 @@ export const GameTable: React.FC<GameTableProps> = ({
     }
   }, [state.pendingDefuse, state.drawDeckCount]);
 
-  // Sound FX + Screen Shake + Banner on Bankruptcy Elimination / Survival
   useEffect(() => {
     if (!state.lastBanner) return;
     setVisibleBannerId(state.lastBanner.id);
@@ -209,69 +204,72 @@ export const GameTable: React.FC<GameTableProps> = ({
   return (
     <div
       className={[
-        'h-[100dvh] w-full bg-wallstreet-grid flex flex-col overflow-hidden relative',
+        'h-[100dvh] w-full bg-mahogany-rail flex flex-col overflow-hidden relative',
         shaking ? 'animate-screen-shake' : '',
       ].join(' ')}
     >
-      {/* Top App Header */}
-      <header className="shrink-0 h-12 px-3 sm:px-4 border-b border-slate-800/90 bg-[#0D1322]/95 backdrop-blur flex items-center justify-between gap-2 z-30">
+      {/* Top 1920s Walnut & Brass Header Bar */}
+      <header className="shrink-0 h-12 px-3 sm:px-4 border-b border-[#D4AF37]/60 bg-[#1B0B06]/95 backdrop-blur flex items-center justify-between gap-2 z-30 shadow-md">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#D4AF37]/30 to-[#3B180E] border border-[#D4AF37]/70 flex items-center justify-center text-[#F5D76E] shrink-0">
             <TrendingDown className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-extrabold text-amber-200 truncate leading-tight">
+            <div className="text-xs sm:text-sm font-extrabold text-[#FFF0B3] truncate leading-tight tracking-wide">
               The Great Bankruptcy
             </div>
-            <div className="text-[10px] text-slate-400 leading-tight">
-              ห้อง <strong className="text-amber-300 tracking-wider">{state.roomCode}</strong>
+            <div className="text-[10px] text-[#E8D5A8]/75 leading-tight">
+              VIP Boardroom • ห้อง{' '}
+              <strong className="text-[#F5D76E] tracking-widest">
+                {state.roomCode}
+              </strong>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Chat & Taunts button */}
           <button
             type="button"
             onClick={() => setShowChat(true)}
-            className="relative px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold flex items-center gap-1"
+            className="relative px-2.5 py-1.5 rounded-xl bg-[#2B130B] hover:bg-[#3B1B10] border border-[#D4AF37]/45 text-[#F6EFE2] text-xs font-bold flex items-center gap-1"
             title="แชต & ส่งวลีปั่น"
           >
-            <MessageSquare className="w-3.5 h-3.5" />
+            <MessageSquare className="w-3.5 h-3.5 text-[#F5D76E]" />
             <span className="hidden sm:inline">แชต / ปั่น</span>
             {unreadChat > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center border border-[#F5D76E]">
                 {unreadChat > 9 ? '9+' : unreadChat}
               </span>
             )}
           </button>
 
-          {/* Mute/Unmute Sound FX */}
           <button
             type="button"
             onClick={toggleMute}
             className={`p-1.5 rounded-xl border ${
               muted
-                ? 'bg-slate-900 border-slate-800 text-slate-500'
-                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-emerald-300'
+                ? 'bg-[#170A06] border-stone-700 text-stone-500'
+                : 'bg-[#2B130B] hover:bg-[#3B1B10] border-[#D4AF37]/45 text-emerald-300'
             }`}
             title={muted ? 'เปิดเสียงเอฟเฟกต์' : 'ปิดเสียงเอฟเฟกต์'}
           >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {muted ? (
+              <VolumeX className="w-4 h-4" />
+            ) : (
+              <Volume2 className="w-4 h-4" />
+            )}
           </button>
 
-          {/* Rulebook */}
           <button
             type="button"
             onClick={onOpenRulebook}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-bold flex items-center gap-1"
+            className="px-2.5 py-1.5 rounded-xl bg-[#2B130B] hover:bg-[#3B1B10] border border-[#D4AF37]/45 text-[#F5D76E] text-xs font-bold flex items-center gap-1"
             title="คู่มือการ์ด & กติกา"
           >
             <HelpCircle className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">คู่มือ</span>
           </button>
 
-          {/* Leave Room */}
           <button
             type="button"
             onClick={() => {
@@ -283,7 +281,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                 void onLeaveRoom();
               }
             }}
-            className="p-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 text-slate-300 hover:text-rose-300"
+            className="p-1.5 rounded-xl bg-[#2B130B] hover:bg-red-950 border border-[#D4AF37]/45 text-[#E8D5A8] hover:text-red-300"
             title="ออกจากห้อง"
           >
             <LogOut className="w-4 h-4" />
@@ -291,15 +289,32 @@ export const GameTable: React.FC<GameTableProps> = ({
         </div>
       </header>
 
-      {/* Opponent Strip */}
-      <OpponentStrip
-        players={state.players}
-        myId={state.myId}
-        currentTurnPlayerId={state.currentTurnPlayerId}
-        direction={state.direction}
-        amIHost={Boolean(me?.isHost)}
-        onEliminateDisconnected={onEliminateDisconnected}
-      />
+      {/* VIP Poker Tabletop Framed Inside Mahogany Rail with Gold Metallic Trim */}
+      <div className="flex-1 min-h-0 p-1.5 sm:p-3 flex flex-col">
+        <div className="flex-1 min-h-0 rounded-[26px] sm:rounded-[40px] bg-poker-felt border-2 border-[#D4AF37] shadow-[inset_0_0_55px_rgba(0,0,0,0.78),0_0_0_3px_#230C06] flex flex-col overflow-hidden relative">
+          {/* Top Chandelier Spotlight Cone */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,rgba(245,215,110,0.16),transparent_75%)]" />
+
+          {/* Opponent Seats Around Table Rim */}
+          <OpponentStrip
+            players={state.players}
+            myId={state.myId}
+            currentTurnPlayerId={state.currentTurnPlayerId}
+            direction={state.direction}
+            amIHost={Boolean(me?.isHost)}
+            onEliminateDisconnected={onEliminateDisconnected}
+          />
+
+          {/* Center Emerald Felt with 3D Deck & Tilted Discard Pile */}
+          <CenterTable
+            state={state}
+            serverTimeOffset={serverTimeOffset}
+            isMyTurn={isMyTurn}
+            canDrawNow={canDrawNow}
+            onDraw={() => void onDraw()}
+          />
+        </div>
+      </div>
 
       {/* Dramatic Bankruptcy Elimination / Survival Banner */}
       {state.lastBanner && visibleBannerId === state.lastBanner.id && (
@@ -308,12 +323,12 @@ export const GameTable: React.FC<GameTableProps> = ({
             className={[
               'px-5 py-3 rounded-2xl border-2 shadow-2xl flex items-center gap-3 animate-slide-up backdrop-blur-md',
               state.lastBanner.survived
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
+                ? 'bg-emerald-950/95 border-[#D4AF37] text-emerald-100'
                 : 'bg-red-950/95 border-red-500 text-red-100',
             ].join(' ')}
           >
             {state.lastBanner.survived ? (
-              <ShieldCheck className="w-6 h-6 text-emerald-400 shrink-0" />
+              <ShieldCheck className="w-6 h-6 text-[#F5D76E] shrink-0" />
             ) : (
               <Skull className="w-6 h-6 text-red-400 shrink-0 animate-bounce" />
             )}
@@ -333,16 +348,7 @@ export const GameTable: React.FC<GameTableProps> = ({
       {/* Floating Reactions Overlay */}
       <FloatingReactionsOverlay reactions={floatingReactions} />
 
-      {/* Center Table */}
-      <CenterTable
-        state={state}
-        serverTimeOffset={serverTimeOffset}
-        isMyTurn={isMyTurn}
-        canDrawNow={canDrawNow}
-        onDraw={() => void onDraw()}
-      />
-
-      {/* Bottom Player Hand */}
+      {/* Bottom Mahogany Rail Player Hand Tray */}
       <PlayerHand
         state={state}
         isMyTurn={isMyTurn}
@@ -411,7 +417,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         />
       )}
 
-      {/* Black Market Modal */}
+      {/* Velvet Briefcase Black Market Modal */}
       {showBlackMarket && (
         <BlackMarketModal
           hand={state.myHand}

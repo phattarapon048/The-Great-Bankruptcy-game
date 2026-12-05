@@ -23,6 +23,7 @@ import { CardArt } from './CardArt';
 
 export function getCardVisualStyle(tier: CardTier): {
   outerBorder: string;
+  accentBar: string;
   badgeBg: string;
   badgeText: string;
   tierLabel: string;
@@ -32,57 +33,63 @@ export function getCardVisualStyle(tier: CardTier): {
   switch (tier) {
     case 'CRISIS':
       return {
-        outerBorder: 'from-red-500 via-rose-600 to-red-800',
-        badgeBg: 'bg-red-500/20 border-red-400/40',
-        badgeText: 'text-red-300',
-        tierLabel: 'วิกฤต!',
+        outerBorder: 'from-red-500 via-rose-600 to-red-900',
+        accentBar: 'bg-gradient-to-r from-red-600 via-rose-500 to-red-700 text-white',
+        badgeBg: 'bg-red-700/90 border-red-400/60',
+        badgeText: 'text-red-100',
+        tierLabel: 'วิกฤตล้มละลาย',
         iconBg: 'bg-red-500/20 text-red-400 border-red-500/30',
-        glow: 'shadow-red-500/25',
+        glow: 'shadow-red-500/40',
       };
     case 'DEFENSE':
       return {
-        outerBorder: 'from-emerald-400 via-teal-500 to-amber-400',
-        badgeBg: 'bg-emerald-500/20 border-emerald-400/40',
-        badgeText: 'text-emerald-300',
-        tierLabel: 'กองทุน',
+        outerBorder: 'from-emerald-400 via-[#D4AF37] to-emerald-700',
+        accentBar: 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-[#B8860B] text-white',
+        badgeBg: 'bg-emerald-800/90 border-emerald-400/60',
+        badgeText: 'text-emerald-100',
+        tierLabel: 'กองทุนป้องกัน',
         iconBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
-        glow: 'shadow-emerald-500/25',
+        glow: 'shadow-emerald-400/35',
       };
     case 'COIN':
       return {
-        outerBorder: 'from-amber-300 via-yellow-500 to-amber-700',
-        badgeBg: 'bg-amber-500/20 border-amber-400/40',
-        badgeText: 'text-amber-300',
+        outerBorder: 'from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E]',
+        accentBar: 'bg-gradient-to-r from-[#A87914] via-[#D4AF37] to-[#A87914] text-[#1A110B]',
+        badgeBg: 'bg-[#8C5D0E]/90 border-[#F5D76E]/70',
+        badgeText: 'text-[#FFF0B3]',
         tierLabel: 'เหรียญทุน',
         iconBg: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
-        glow: 'shadow-amber-500/20',
+        glow: 'shadow-[#D4AF37]/35',
       };
     case 'TIER_1':
       return {
-        outerBorder: 'from-amber-400 via-fuchsia-500 to-purple-600',
-        badgeBg: 'bg-fuchsia-500/20 border-amber-400/40',
-        badgeText: 'text-amber-200',
+        outerBorder: 'from-[#F5D76E] via-purple-500 to-fuchsia-700',
+        accentBar: 'bg-gradient-to-r from-purple-700 via-fuchsia-600 to-[#B8860B] text-white',
+        badgeBg: 'bg-purple-800/90 border-[#F5D76E]/70',
+        badgeText: 'text-amber-100',
         tierLabel: 'Tier 1 • แรร์',
         iconBg: 'bg-fuchsia-500/20 text-amber-300 border-fuchsia-400/30',
-        glow: 'shadow-fuchsia-500/25',
+        glow: 'shadow-purple-500/40',
       };
     case 'TIER_2':
       return {
-        outerBorder: 'from-rose-500 via-orange-500 to-amber-500',
-        badgeBg: 'bg-orange-500/20 border-orange-400/40',
-        badgeText: 'text-orange-200',
+        outerBorder: 'from-orange-400 via-rose-500 to-red-700',
+        accentBar: 'bg-gradient-to-r from-orange-600 via-rose-600 to-orange-700 text-white',
+        badgeBg: 'bg-orange-700/90 border-orange-300/60',
+        badgeText: 'text-orange-50',
         tierLabel: 'Tier 2 • โหด',
         iconBg: 'bg-orange-500/20 text-orange-300 border-orange-400/30',
-        glow: 'shadow-orange-500/20',
+        glow: 'shadow-orange-500/40',
       };
     case 'TIER_3':
       return {
-        outerBorder: 'from-sky-400 via-blue-500 to-emerald-400',
-        badgeBg: 'bg-sky-500/20 border-sky-400/40',
-        badgeText: 'text-sky-200',
+        outerBorder: 'from-sky-400 via-blue-600 to-indigo-800',
+        accentBar: 'bg-gradient-to-r from-blue-700 via-sky-600 to-blue-800 text-white',
+        badgeBg: 'bg-blue-800/90 border-sky-300/60',
+        badgeText: 'text-sky-100',
         tierLabel: 'Tier 3 • สกิล',
         iconBg: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
-        glow: 'shadow-sky-500/20',
+        glow: 'shadow-sky-500/35',
       };
   }
 }
@@ -143,6 +150,10 @@ interface CardViewProps {
   className?: string;
 }
 
+/**
+ * Vintage 1920s Walnut Wood + Art Deco Gold Frame Card Front
+ * with Vintage Cream Paper (#F6EFE2) Name & Description boxes.
+ */
 export const CardView: React.FC<CardViewProps> = ({
   card,
   size = 'md',
@@ -157,17 +168,17 @@ export const CardView: React.FC<CardViewProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'w-[104px] h-[146px] p-[1.5px] rounded-xl'
+      ? 'w-[106px] h-[152px] p-[2.5px] rounded-xl'
       : size === 'lg'
-        ? 'w-[228px] min-h-[314px] p-[2px] rounded-2xl'
-        : 'w-[124px] h-[174px] sm:w-[136px] sm:h-[190px] p-[2px] rounded-2xl';
+        ? 'w-[244px] min-h-[346px] p-[3px] rounded-2xl'
+        : 'w-[126px] h-[182px] sm:w-[140px] sm:h-[200px] p-[2.5px] rounded-2xl';
 
   const innerPadding =
     size === 'sm'
-      ? 'p-2 rounded-[10px]'
+      ? 'p-1.5 rounded-[10px]'
       : size === 'lg'
-        ? 'p-4 rounded-[14px]'
-        : 'p-2.5 rounded-[14px]';
+        ? 'p-3 rounded-[13px]'
+        : 'p-2 rounded-[13px]';
 
   return (
     <button
@@ -179,98 +190,101 @@ export const CardView: React.FC<CardViewProps> = ({
         style.outerBorder,
         sizeClasses,
         selected
-          ? '-translate-y-3 ring-2 ring-amber-400 shadow-xl shadow-amber-500/30'
+          ? '-translate-y-4 ring-2 ring-[#F5D76E] shadow-[0_14px_30px_rgba(212,175,55,0.45)]'
           : '',
         playableHighlight && !disabled && !selected
-          ? 'hover:-translate-y-2 shadow-lg ' + style.glow
-          : 'hover:-translate-y-1',
-        disabled ? 'opacity-55 saturate-50' : '',
+          ? 'hover:-translate-y-3 hover:shadow-[0_12px_26px_rgba(212,175,55,0.35)] shadow-lg ' +
+            style.glow
+          : 'hover:-translate-y-1.5 shadow-md shadow-black/60',
+        disabled ? 'opacity-60 saturate-50' : '',
         className,
       ].join(' ')}
     >
+      {/* Walnut Wood Inner Card Body */}
       <div
         className={[
-          'w-full h-full bg-[#101726] flex flex-col justify-between overflow-hidden relative',
+          'w-full h-full bg-walnut-wood border border-[#D4AF37]/75 flex flex-col justify-between overflow-hidden relative',
           innerPadding,
         ].join(' ')}
       >
-        {/* Subtle glossy sheen */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/[0.07] to-transparent" />
+        {/* 4 Geometric Art Deco Gold Corner Ornaments */}
+        <span className="pointer-events-none absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-[#D4AF37]/85 rounded-tl-[2px]" />
+        <span className="pointer-events-none absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-[#D4AF37]/85 rounded-tr-[2px]" />
+        <span className="pointer-events-none absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-[#D4AF37]/85 rounded-bl-[2px]" />
+        <span className="pointer-events-none absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-[#D4AF37]/85 rounded-br-[2px]" />
 
-        {/* Header: Tier pill & Coin value */}
-        <div className="relative z-10 flex items-center justify-between gap-1">
-          <span
-            className={[
-              'text-[9px] font-semibold px-1.5 py-0.5 rounded-full border truncate',
-              style.badgeBg,
-              style.badgeText,
-            ].join(' ')}
-          >
-            {style.tierLabel}
-          </span>
-          {card.coinValue ? (
-            <span className="text-xs font-extrabold text-amber-300 bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 rounded-md leading-none">
-              ฿{card.coinValue}
+        {/* TOP: Tier Accent Strip + Vintage Cream Paper Title Box (#F6EFE2) */}
+        <div className="relative z-10 space-y-1">
+          <div className="flex items-center justify-between gap-1">
+            <span
+              className={[
+                'text-[8.5px] font-bold px-1.5 py-0.5 rounded-sm tracking-wide uppercase truncate shadow-sm',
+                style.accentBar,
+              ].join(' ')}
+            >
+              {style.tierLabel}
             </span>
-          ) : null}
+            {card.coinValue ? (
+              <span className="text-[10px] font-extrabold text-[#1A110B] bg-gradient-to-br from-[#FFF0B3] to-[#D4AF37] px-1.5 py-0.5 rounded-sm leading-none shadow">
+                ฿{card.coinValue}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="bg-vintage-cream border border-[#C7A14A] rounded-md px-1.5 py-1 shadow-inner">
+            <div
+              className={[
+                'font-extrabold text-[#1A110B] text-center leading-tight',
+                size === 'sm'
+                  ? 'text-[10px] line-clamp-2'
+                  : size === 'lg'
+                    ? 'text-[15px]'
+                    : 'text-[11px] sm:text-[12px] line-clamp-2',
+              ].join(' ')}
+            >
+              {card.name}
+            </div>
+          </div>
         </div>
 
-        {/* Center Custom SVG Wall Street Illustration */}
+        {/* CENTER: Art Deco Vector Medallion */}
         <div className="relative z-10 flex flex-col items-center justify-center my-auto py-1">
-          <div className="mb-1.5 transition-transform duration-200 group-hover:scale-105 drop-shadow-md">
+          <div className="transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
             <CardArt
               type={card.type}
               className={
                 size === 'lg'
-                  ? 'w-20 h-20'
+                  ? 'w-24 h-24'
                   : size === 'sm'
                     ? 'w-11 h-11'
-                    : 'w-14 h-14'
+                    : 'w-14 h-14 sm:w-16 sm:h-16'
               }
             />
           </div>
-
-          <div
-            className={[
-              'font-bold text-center text-slate-100 leading-tight',
-              size === 'sm'
-                ? 'text-[11px] line-clamp-2'
-                : size === 'lg'
-                  ? 'text-base'
-                  : 'text-[12px] sm:text-[13px] line-clamp-2',
-            ].join(' ')}
-          >
-            {card.name}
-          </div>
-
-          {size !== 'sm' && (
-            <div className="text-[10px] text-slate-400 text-center truncate max-w-full mt-0.5">
-              {card.subtitle}
-            </div>
-          )}
         </div>
 
-        {/* Footer */}
-        {size === 'lg' ? (
-          <p className="relative z-10 text-xs text-slate-300 leading-relaxed bg-slate-900/80 border border-slate-700/60 rounded-xl p-2.5 mt-2">
-            {card.description}
-          </p>
-        ) : (
-          <div className="relative z-10 flex items-center justify-between pt-1 border-t border-slate-800/80">
-            <span className="text-[9px] text-slate-400 truncate">
-              {disabled && disabledReason ? (
-                <span className="text-rose-400 flex items-center gap-0.5">
-                  <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
-                  ห้ามใช้ตอนนี้
-                </span>
-              ) : playableHighlight ? (
-                <span className="text-amber-300 font-medium">แตะเพื่อดู / ลง</span>
-              ) : (
-                <span>แตะเพื่อดู</span>
-              )}
-            </span>
-          </div>
-        )}
+        {/* BOTTOM: Vintage Cream Paper Description Box (#F6EFE2) */}
+        <div className="relative z-10 bg-vintage-cream border border-[#C7A14A] rounded-md px-1.5 py-1 shadow-inner">
+          {size === 'lg' ? (
+            <p className="text-[11.5px] font-medium text-[#1F140C] leading-relaxed text-center">
+              {card.description}
+            </p>
+          ) : disabled && disabledReason ? (
+            <div className="text-[9px] font-bold text-red-700 flex items-center justify-center gap-0.5 text-center leading-tight">
+              <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate">ห้ามใช้ตอนนี้</span>
+            </div>
+          ) : (
+            <p
+              className={[
+                'text-[#2A1B10] font-medium text-center leading-tight',
+                size === 'sm' ? 'text-[8.5px] line-clamp-2' : 'text-[9.5px] line-clamp-2',
+              ].join(' ')}
+            >
+              {card.description}
+            </p>
+          )}
+        </div>
       </div>
     </button>
   );

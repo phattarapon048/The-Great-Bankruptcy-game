@@ -5,8 +5,8 @@
 @layer base {
   html,
   body {
-    background-color: #0b0f19;
-    color: #f1f5f9;
+    background-color: #090605;
+    color: #f8f3e8;
     font-family: 'Prompt', 'Kanit', system-ui, sans-serif;
     overscroll-behavior: none;
   }
@@ -17,15 +17,15 @@
   width: 6px;
 }
 .custom-scroll::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(20, 10, 6, 0.55);
   border-radius: 9999px;
 }
 .custom-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.28);
+  background: rgba(212, 175, 55, 0.35);
   border-radius: 9999px;
 }
 .custom-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 158, 11, 0.5);
+  background: rgba(212, 175, 55, 0.65);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -36,13 +36,88 @@
   scrollbar-width: none;
 }
 
+/* Landing / Lobby Wall Street dark luxury backdrop */
 .bg-wallstreet-grid {
+  background-color: #0b0f19;
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.09), transparent 55%),
-    radial-gradient(circle at 85% 90%, rgba(99, 102, 241, 0.08), transparent 45%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14), transparent 55%),
+    radial-gradient(circle at 85% 90%, rgba(11, 59, 46, 0.35), transparent 50%),
+    linear-gradient(to right, rgba(212, 175, 55, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 175, 55, 0.03) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* VIP 1920s Underground Poker Felt with Chandelier Spotlight */
+.bg-poker-felt {
+  background-color: #0b3b2e;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 45%, rgba(243, 214, 120, 0.14) 0%, rgba(17, 94, 73, 0.55) 35%, rgba(11, 59, 46, 0.92) 68%, rgba(4, 24, 18, 0.98) 100%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.04) 0px,
+      rgba(0, 0, 0, 0.04) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+/* Rich Dark Mahogany Wood Table Rail */
+.bg-mahogany-rail {
+  background-color: #3b180e;
+  background-image:
+    linear-gradient(180deg, #4f2214 0%, #3b180e 45%, #240d07 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 210, 150, 0.03) 0px,
+      rgba(255, 210, 150, 0.03) 2px,
+      transparent 2px,
+      transparent 11px
+    );
+}
+
+/* Vintage Walnut Wood Card Surface */
+.bg-walnut-wood {
+  background-color: #2b160c;
+  background-image:
+    radial-gradient(circle at 50% 25%, rgba(212, 175, 55, 0.09), transparent 65%),
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 200, 130, 0.045) 0px,
+      rgba(255, 200, 130, 0.045) 1.5px,
+      rgba(15, 7, 3, 0.22) 1.5px,
+      rgba(15, 7, 3, 0.22) 6px
+    ),
+    linear-gradient(160deg, #3c2012 0%, #261209 55%, #1a0c05 100%);
+}
+
+/* Vintage Cream Paper Box for Card Titles & Descriptions */
+.bg-vintage-cream {
+  background-color: #f6efe2;
+  background-image:
+    linear-gradient(180deg, #fbf7ee 0%, #f6efe2 65%, #ece0ca 100%);
+}
+
+/* Black Market Briefcase Velvet Lining */
+.bg-velvet-briefcase {
+  background-color: #19090d;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14), transparent 55%),
+    radial-gradient(circle at 20% 80%, rgba(127, 29, 29, 0.28), transparent 50%),
+    linear-gradient(180deg, #240d13 0%, #14070a 60%, #0d0507 100%);
+}
+
+/* Metallic Gold Text Shimmer */
+.text-gold-metallic {
+  background: linear-gradient(135deg, #fff1b8 0%, #d4af37 45%, #f5d76e 75%, #a87e1b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 @keyframes screen-shake {
@@ -56,6 +131,19 @@
 
 .animate-screen-shake {
   animation: screen-shake 0.5s ease-in-out;
+}
+
+@keyframes gold-halo-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.9), 0 0 18px rgba(212, 175, 55, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 215, 110, 1), 0 0 28px rgba(212, 175, 55, 0.85);
+  }
+}
+
+.animate-gold-halo {
+  animation: gold-halo-pulse 1.7s ease-in-out infinite;
 }
 
 @keyframes float-reaction {
