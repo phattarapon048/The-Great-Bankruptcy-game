@@ -99,6 +99,8 @@ class SoundManager {
   private bgmStep = 0;
   private bgmIntensity: 'chill' | 'tense' = 'chill';
   private noiseBuffer: AudioBuffer | null = null;
+  private activeVoiceAudio: HTMLAudioElement | null = null;
+  private voiceToken = 0;
 
   constructor() {
     this.settings = this.loadSettings();
@@ -193,12 +195,8 @@ class SoundManager {
   public setVoiceEnabled(enabled: boolean): void {
     this.settings.voiceEnabled = enabled;
     this.saveSettings();
-    if (!enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
+    if (!enabled) {
+      this.stopVoice();
     }
   }
 
@@ -207,11 +205,34 @@ class SoundManager {
     if (this.settings.voiceVolume > 0 && !this.settings.voiceEnabled) {
       this.settings.voiceEnabled = true;
     }
+    if (this.activeVoiceAudio) {
+      this.activeVoiceAudio.volume = this.settings.voiceVolume;
+    }
     this.saveSettings();
   }
 
+  public stopVoice(): void {
+    this.voiceToken += 1;
+    if (this.activeVoiceAudio) {
+      try {
+        this.activeVoiceAudio.pause();
+        this.activeVoiceAudio.src = '';
+      } catch {
+        // ignore
+      }
+      this.activeVoiceAudio = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   /**
-   * Picks the softest available Thai female voice (Premwadee, Kanya, Pattara, Google Thai).
+   * Picks a female Thai voice for offline fallback (explicitly excluding male Pattara/Niwat).
    */
   public getPreferredThaiFemaleVoice(): SpeechSynthesisVoice | null {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -223,48 +244,130 @@ class SoundManager {
     );
     if (thaiVoices.length === 0) return null;
 
-    const femalePriority = ['premwadee', 'kanya', 'pattara', 'achara', 'google', 'female'];
+    const femalePriority = ['premwadee', 'kanya', 'achara', 'google', 'female'];
     for (const kw of femalePriority) {
       const hit = thaiVoices.find((v) => v.name.toLowerCase().includes(kw));
       if (hit) return hit;
     }
-    // Avoid explicitly male voices (e.g. Niwat) if another Thai voice exists
     const nonMale = thaiVoices.find(
       (v) =>
         !v.name.toLowerCase().includes('niwat') &&
+        !v.name.toLowerCase().includes('pattara') &&
         !v.name.toLowerCase().includes('male')
     );
-    return nonMale ?? thaiVoices[0];
+    return nonMale ?? null;
   }
 
   /**
-   * Speaks a soft, gentle female Thai game-announcer line via Web Speech API.
+   * Speaks soft, natural female Thai audio via our cached /api/tts endpoint!
+   * Supports long sentences via automatic chunking and clean onEnd callbacks.
    */
   public speakThai(
     text: string,
-    opts?: { rate?: number; pitch?: number; force?: boolean }
+    opts?: {
+      rate?: number;
+      pitch?: number;
+      force?: boolean;
+      onEnd?: () => void;
+    }
   ): void {
-    if (!opts?.force && (!this.settings.voiceEnabled || this.settings.voiceVolume <= 0.001)) {
+    if (
+      !opts?.force &&
+      (!this.settings.voiceEnabled || this.settings.voiceVolume <= 0.001)
+    ) {
+      opts?.onEnd?.();
       return;
     }
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') {
+      opts?.onEnd?.();
+      return;
+    }
+
+    this.stopVoice();
+    const myToken = this.voiceToken;
+    const clean = text.trim();
+    if (!clean) {
+      opts?.onEnd?.();
+      return;
+    }
+
+    // Split text into natural chunks <= 165 chars for crisp TTS delivery
+    const chunks: string[] = [];
+    let remaining = clean;
+    while (remaining.length > 165) {
+      let cut = remaining.lastIndexOf(' ', 165);
+      if (cut < 40) cut = 165;
+      chunks.push(remaining.slice(0, cut).trim());
+      remaining = remaining.slice(cut).trim();
+    }
+    if (remaining) chunks.push(remaining);
+
+    const playChunk = (idx: number) => {
+      if (this.voiceToken !== myToken) return;
+      if (idx >= chunks.length) {
+        opts?.onEnd?.();
+        return;
+      }
+
+      const url = `/api/tts?q=${encodeURIComponent(chunks[idx])}`;
+      const audio = new Audio(url);
+      audio.volume = Math.max(
+        0,
+        Math.min(1, this.settings.voiceVolume || 0.85)
+      );
+      audio.playbackRate = Math.max(0.85, Math.min(1.2, opts?.rate ?? 1.02));
+      this.activeVoiceAudio = audio;
+
+      audio.onended = () => {
+        if (this.voiceToken !== myToken) return;
+        this.activeVoiceAudio = null;
+        playChunk(idx + 1);
+      };
+      audio.onerror = () => {
+        if (this.voiceToken !== myToken) return;
+        this.activeVoiceAudio = null;
+        // Offline fallback to browser female TTS if available
+        this.speakOfflineFallback(chunks.slice(idx).join(' '), myToken, opts);
+      };
+
+      audio.play().catch(() => {
+        if (this.voiceToken !== myToken) return;
+        this.activeVoiceAudio = null;
+        opts?.onEnd?.();
+      });
+    };
+
+    playChunk(0);
+  }
+
+  private speakOfflineFallback(
+    text: string,
+    token: number,
+    opts?: { rate?: number; pitch?: number; onEnd?: () => void }
+  ): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      opts?.onEnd?.();
+      return;
+    }
     try {
       const synth = window.speechSynthesis;
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'th-TH';
       utter.volume = Math.max(0, Math.min(1, this.settings.voiceVolume || 0.85));
-      // Soft, smooth female Thai pacing & warm gentle tone
-      utter.rate = opts?.rate ?? 0.98;
-      utter.pitch = opts?.pitch ?? 1.12;
-
-      const thaiVoice = this.getPreferredThaiFemaleVoice();
-      if (thaiVoice) {
-        utter.voice = thaiVoice;
-      }
+      utter.rate = opts?.rate ?? 0.96;
+      utter.pitch = 1.25;
+      const femaleVoice = this.getPreferredThaiFemaleVoice();
+      if (femaleVoice) utter.voice = femaleVoice;
+      utter.onend = () => {
+        if (this.voiceToken === token) opts?.onEnd?.();
+      };
+      utter.onerror = () => {
+        if (this.voiceToken === token) opts?.onEnd?.();
+      };
       synth.speak(utter);
     } catch {
-      // ignore if speech synthesis is blocked
+      opts?.onEnd?.();
     }
   }
 

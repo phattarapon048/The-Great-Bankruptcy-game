@@ -68,6 +68,58 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, status: 'running', version: '2.0', timestamp: Date.now() });
 });
 
+// Cached Soft Female Thai TTS Proxy (Natural Thai Female Voice, zero extra deps)
+const ttsCache = new Map<string, Buffer>();
+const MAX_TTS_CACHE = 120;
+
+app.get('/api/tts', async (req, res) => {
+  try {
+    const raw = typeof req.query.q === 'string' ? req.query.q : '';
+    const text = raw.trim().slice(0, 190);
+    if (!text) {
+      res.status(400).end();
+      return;
+    }
+
+    const cached = ttsCache.get(text);
+    if (cached) {
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(cached);
+      return;
+    }
+
+    const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=th&client=tw-ob&q=${encodeURIComponent(
+      text
+    )}`;
+    const upstream = await fetch(ttsUrl, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      },
+    });
+    if (!upstream.ok) {
+      res.status(502).end();
+      return;
+    }
+
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    if (buf.length > 0 && buf.length < 300_000) {
+      if (ttsCache.size >= MAX_TTS_CACHE) {
+        const oldestKey = ttsCache.keys().next().value;
+        if (oldestKey) ttsCache.delete(oldestKey);
+      }
+      ttsCache.set(text, buf);
+    }
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(buf);
+  } catch {
+    res.status(502).end();
+  }
+});
+
 // Serve built client static files in production
 const candidateClientDirs = [
   path.resolve(__dirname, '../../../../client/dist'), // from server/dist/server/src

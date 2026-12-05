@@ -90,13 +90,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
     cancelledRef.current = true;
     setSpeakingId(null);
     setReadingAll(false);
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
+    sound.stopVoice();
   };
 
   useEffect(() => {
@@ -120,31 +114,13 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
     cancelledRef.current = false;
     setSpeakingId(id);
 
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      sound.speakThai(text, { force: true });
-      return;
-    }
-
-    try {
-      const synth = window.speechSynthesis;
-      synth.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'th-TH';
-      utter.rate = 0.96;
-      utter.pitch = 1.12;
-      utter.volume = Math.max(0.5, sound.getSettings().voiceVolume || 0.85);
-      const thaiVoice = sound.getPreferredThaiFemaleVoice();
-      if (thaiVoice) utter.voice = thaiVoice;
-      utter.onend = () => {
+    sound.speakThai(text, {
+      force: true,
+      rate: 1.0,
+      onEnd: () => {
         if (!cancelledRef.current) setSpeakingId(null);
-      };
-      utter.onerror = () => {
-        if (!cancelledRef.current) setSpeakingId(null);
-      };
-      synth.speak(utter);
-    } catch {
-      setSpeakingId(null);
-    }
+      },
+    });
   };
 
   const buildAllQueueForCurrentTab = (): SpeechQueueItem[] => {
@@ -201,15 +177,6 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
     cancelledRef.current = false;
     setReadingAll(true);
 
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setReadingAll(false);
-      return;
-    }
-
-    const synth = window.speechSynthesis;
-    const thaiVoice = sound.getPreferredThaiFemaleVoice();
-    const vol = Math.max(0.5, sound.getSettings().voiceVolume || 0.85);
-
     const playAt = (idx: number) => {
       if (cancelledRef.current || idx >= queue.length) {
         if (!cancelledRef.current) {
@@ -220,20 +187,13 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
       }
       const item = queue[idx];
       setSpeakingId(item.id);
-
-      const utter = new SpeechSynthesisUtterance(item.text);
-      utter.lang = 'th-TH';
-      utter.rate = 0.96;
-      utter.pitch = 1.12;
-      utter.volume = vol;
-      if (thaiVoice) utter.voice = thaiVoice;
-      utter.onend = () => {
-        if (!cancelledRef.current) playAt(idx + 1);
-      };
-      utter.onerror = () => {
-        if (!cancelledRef.current) playAt(idx + 1);
-      };
-      synth.speak(utter);
+      sound.speakThai(item.text, {
+        force: true,
+        rate: 1.0,
+        onEnd: () => {
+          if (!cancelledRef.current) playAt(idx + 1);
+        },
+      });
     };
 
     playAt(0);
