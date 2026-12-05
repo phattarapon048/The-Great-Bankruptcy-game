@@ -486,3 +486,56 @@
 .animate-cyber-scan {
   animation: cyber-scan 7s linear infinite;
 }
+
+/* Round 1 Luxury Ambient Animations: Gold Dust, Cigar Smoke, Diamond Glint */
+@keyframes gold-dust-float {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.65;
+  }
+  75% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(22px, -95px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes cigar-smoke {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.38;
+  }
+  100% {
+    transform: translate3d(14px, -48px, 0) scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes diamond-glint {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.25) rotate(45deg);
+  }
+}
+
+.animate-gold-dust {
+  animation: gold-dust-float 9s ease-in-out infinite;
+}
+.animate-cigar-smoke {
+  animation: cigar-smoke 5.5s ease-out infinite;
+}
+.animate-diamond-glint {
+  animation: diamond-glint 3.2s ease-in-out infinite;
+}
