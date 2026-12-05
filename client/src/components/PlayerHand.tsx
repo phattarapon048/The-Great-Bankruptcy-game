@@ -19,7 +19,8 @@ import {
   isSkillCard,
 } from '../../../shared/cards';
 import { getAvatarById } from '../../../shared/avatars';
-import { CardView } from './CardView';
+import { useTheme } from '../theme';
+import { CARD_FRONT_THEMES, CardView } from './CardView';
 
 export interface DraggingCardInfo {
   card: Card;
@@ -145,6 +146,8 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   onDraw,
   onOpenBlackMarket,
 }) => {
+  const { themeId } = useTheme();
+  const walletFront = CARD_FRONT_THEMES[themeId] ?? CARD_FRONT_THEMES.wallstreet_vip;
   const me = state.players.find((p) => p.id === state.myId);
   const myAvatar = getAvatarById(me?.avatarId);
 
@@ -755,26 +758,44 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                           : '',
                       ].join(' ')}
                     >
-                      <div className="w-full h-full rounded-[13px] bg-walnut-wood border border-[#F5D76E]/80 p-2 flex flex-col justify-between overflow-hidden relative">
-                        {/* 4 Gold Art Deco Corners */}
-                        <span className="pointer-events-none absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-[#F5D76E]" />
-                        <span className="pointer-events-none absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-[#F5D76E]" />
-                        <span className="pointer-events-none absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-[#F5D76E]" />
-                        <span className="pointer-events-none absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-[#F5D76E]" />
+                      <div
+                        style={{
+                          ...walletFront.bodyStyle,
+                          borderColor: walletFront.innerBorder,
+                        }}
+                        className="w-full h-full rounded-[13px] border p-2 flex flex-col justify-between overflow-hidden relative"
+                      >
+                        {/* 4 Themed Corner Ornaments */}
+                        <span
+                          style={{ borderColor: walletFront.cornerColor }}
+                          className="pointer-events-none absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2"
+                        />
+                        <span
+                          style={{ borderColor: walletFront.cornerColor }}
+                          className="pointer-events-none absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2"
+                        />
+                        <span
+                          style={{ borderColor: walletFront.cornerColor }}
+                          className="pointer-events-none absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2"
+                        />
+                        <span
+                          style={{ borderColor: walletFront.cornerColor }}
+                          className="pointer-events-none absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2"
+                        />
 
-                        {/* Top Bar + Cream Title Box */}
+                        {/* Top Bar + Themed Title Box */}
                         <div className="relative z-10 space-y-1">
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-[8.5px] font-black px-1.5 py-0.5 rounded-sm bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] text-[#1A110B] uppercase">
                               กระเป๋าทุน
                             </span>
-                            <span className="text-[9.5px] font-extrabold text-[#FFF0B3] bg-[#3B1E08] border border-[#D4AF37]/70 px-1.5 py-0.5 rounded-sm leading-none">
+                            <span className="text-[9.5px] font-extrabold text-[#FFF0B3] bg-black/55 border border-[#D4AF37]/70 px-1.5 py-0.5 rounded-sm leading-none">
                               {coinCards.length} ใบ
                             </span>
                           </div>
 
-                          <div className="bg-vintage-cream border border-[#C7A14A] rounded-md px-1.5 py-1 shadow-inner text-center">
-                            <div className="text-[14px] sm:text-[15px] font-black text-[#1A110B] leading-tight">
+                          <div className={`rounded-md px-1.5 py-1 shadow-inner text-center ${walletFront.titleBoxClass}`}>
+                            <div className={`text-[14px] sm:text-[15px] font-black leading-tight ${walletFront.titleTextClass}`}>
                               รวม ฿{totalCoins}
                             </div>
                           </div>

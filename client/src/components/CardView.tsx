@@ -19,7 +19,101 @@ import {
   Wind,
 } from 'lucide-react';
 import { Card, CardTier, CardType } from '../../../shared/types';
+import { TableThemeId, useTheme } from '../theme';
 import { CardArt } from './CardArt';
+
+interface CardFrontThemeStyle {
+  bodyStyle: React.CSSProperties;
+  innerBorder: string;
+  cornerColor: string;
+  titleBoxClass: string;
+  titleTextClass: string;
+  footerBorder: string;
+  footerTextClass: string;
+  diamondBg: string;
+}
+
+export const CARD_FRONT_THEMES: Record<TableThemeId, CardFrontThemeStyle> = {
+  wallstreet_vip: {
+    bodyStyle: {
+      background:
+        'repeating-linear-gradient(92deg, rgba(255,200,130,0.045) 0px, rgba(255,200,130,0.045) 1.5px, rgba(15,7,3,0.22) 1.5px, rgba(15,7,3,0.22) 6px), linear-gradient(160deg, #3c2012 0%, #261209 55%, #1a0c05 100%)',
+    },
+    innerBorder: 'rgba(212, 175, 55, 0.75)',
+    cornerColor: '#D4AF37',
+    titleBoxClass: 'bg-vintage-cream border border-[#C7A14A]',
+    titleTextClass: 'text-[#1A110B]',
+    footerBorder: 'rgba(212, 175, 55, 0.35)',
+    footerTextClass: 'text-[#E8D5A8]/85',
+    diamondBg: '#D4AF37',
+  },
+  crimson_royale: {
+    bodyStyle: {
+      background:
+        'radial-gradient(circle at 50% 25%, rgba(245,197,66,0.12), transparent 65%), linear-gradient(160deg, #4B0A16 0%, #2B050C 58%, #160206 100%)',
+    },
+    innerBorder: 'rgba(245, 197, 66, 0.8)',
+    cornerColor: '#F5C542',
+    titleBoxClass: 'bg-[#FFF8EC] border border-[#E5B842]',
+    titleTextClass: 'text-[#2B070C]',
+    footerBorder: 'rgba(245, 197, 66, 0.38)',
+    footerTextClass: 'text-[#FFE28A]/85',
+    diamondBg: '#F5C542',
+  },
+  obsidian_marble: {
+    bodyStyle: {
+      background:
+        'linear-gradient(125deg, transparent 35%, rgba(229,193,88,0.12) 36.5%, transparent 38%), linear-gradient(160deg, #222631 0%, #12141B 55%, #07080C 100%)',
+    },
+    innerBorder: 'rgba(229, 193, 88, 0.75)',
+    cornerColor: '#E5C158',
+    titleBoxClass: 'bg-[#F8F6F0] border border-[#D4AF37]',
+    titleTextClass: 'text-[#111318]',
+    footerBorder: 'rgba(229, 193, 88, 0.35)',
+    footerTextClass: 'text-[#F5DE8A]/85',
+    diamondBg: '#E5C158',
+  },
+  cyberpunk_2099: {
+    bodyStyle: {
+      background:
+        'linear-gradient(to right, rgba(34,211,238,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(217,70,239,0.05) 1px, transparent 1px), linear-gradient(160deg, #101938 0%, #090D24 55%, #050714 100%)',
+      backgroundSize: '14px 14px, 14px 14px, 100% 100%',
+    },
+    innerBorder: 'rgba(34, 211, 238, 0.8)',
+    cornerColor: '#22D3EE',
+    titleBoxClass: 'bg-[#08132B]/95 border border-cyan-400/80 shadow-[0_0_10px_rgba(34,211,238,0.28)]',
+    titleTextClass: 'text-cyan-100',
+    footerBorder: 'rgba(34, 211, 238, 0.35)',
+    footerTextClass: 'text-cyan-200/80',
+    diamondBg: '#22D3EE',
+  },
+  sakura_yakuza: {
+    bodyStyle: {
+      background:
+        'radial-gradient(circle at 80% 20%, rgba(249,168,212,0.16), transparent 55%), linear-gradient(160deg, #32122A 0%, #1E0B26 55%, #110618 100%)',
+    },
+    innerBorder: 'rgba(249, 168, 212, 0.8)',
+    cornerColor: '#F9A8D4',
+    titleBoxClass: 'bg-[#FFF5F9] border border-pink-300',
+    titleTextClass: 'text-[#2D0E24]',
+    footerBorder: 'rgba(249, 168, 212, 0.35)',
+    footerTextClass: 'text-pink-200/85',
+    diamondBg: '#F9A8D4',
+  },
+  christmas_gala: {
+    bodyStyle: {
+      background:
+        'radial-gradient(circle at 50% 20%, rgba(255,255,255,0.1), transparent 60%), linear-gradient(160deg, #991B1B 0%, #6D1218 48%, #0E3F27 100%)',
+    },
+    innerBorder: 'rgba(255, 255, 255, 0.85)',
+    cornerColor: '#FFFFFF',
+    titleBoxClass: 'bg-white border border-emerald-600/80',
+    titleTextClass: 'text-[#14291E]',
+    footerBorder: 'rgba(255, 255, 255, 0.4)',
+    footerTextClass: 'text-white/90',
+    diamondBg: '#FFFFFF',
+  },
+};
 
 export function getCardVisualStyle(tier: CardTier): {
   outerBorder: string;
@@ -151,9 +245,9 @@ interface CardViewProps {
 }
 
 /**
- * Clean Vintage 1920s Walnut Wood + Art Deco Gold Frame Card Front.
- * Description text is intentionally removed from sm/md cards so the card face
- * stays ultra-clean and iconic (full description shows in the floating tooltip on tap).
+ * Clean Theme-Adaptive Card Front:
+ * Adapts card body texture, corner ornaments, and title plaque to all 6 Table Themes
+ * while preserving unmistakable Tier borders & clear Thai card names.
  */
 export const CardView: React.FC<CardViewProps> = ({
   card,
@@ -165,6 +259,8 @@ export const CardView: React.FC<CardViewProps> = ({
   onClick,
   className = '',
 }) => {
+  const { themeId } = useTheme();
+  const frontTheme = CARD_FRONT_THEMES[themeId] ?? CARD_FRONT_THEMES.wallstreet_vip;
   const style = getCardVisualStyle(card.tier);
 
   const sizeClasses =
@@ -201,20 +297,36 @@ export const CardView: React.FC<CardViewProps> = ({
         className,
       ].join(' ')}
     >
-      {/* Walnut Wood Inner Card Body */}
+      {/* Theme-Adaptive Inner Card Body */}
       <div
+        style={{
+          ...frontTheme.bodyStyle,
+          borderColor: frontTheme.innerBorder,
+        }}
         className={[
-          'w-full h-full bg-walnut-wood border border-[#D4AF37]/75 flex flex-col justify-between overflow-hidden relative',
+          'w-full h-full border flex flex-col justify-between overflow-hidden relative',
           innerPadding,
         ].join(' ')}
       >
-        {/* 4 Geometric Art Deco Gold Corner Ornaments */}
-        <span className="pointer-events-none absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-[#D4AF37]/85 rounded-tl-[2px]" />
-        <span className="pointer-events-none absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-[#D4AF37]/85 rounded-tr-[2px]" />
-        <span className="pointer-events-none absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-[#D4AF37]/85 rounded-bl-[2px]" />
-        <span className="pointer-events-none absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-[#D4AF37]/85 rounded-br-[2px]" />
+        {/* 4 Geometric Theme Corner Ornaments */}
+        <span
+          style={{ borderColor: frontTheme.cornerColor }}
+          className="pointer-events-none absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 rounded-tl-[2px] opacity-85"
+        />
+        <span
+          style={{ borderColor: frontTheme.cornerColor }}
+          className="pointer-events-none absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 rounded-tr-[2px] opacity-85"
+        />
+        <span
+          style={{ borderColor: frontTheme.cornerColor }}
+          className="pointer-events-none absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 rounded-bl-[2px] opacity-85"
+        />
+        <span
+          style={{ borderColor: frontTheme.cornerColor }}
+          className="pointer-events-none absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 rounded-br-[2px] opacity-85"
+        />
 
-        {/* TOP: Tier Accent Strip + Vintage Cream Paper Title Box (#F6EFE2) */}
+        {/* TOP: Tier Accent Strip + Themed Clear Title Box */}
         <div className="relative z-10 space-y-1">
           <div className="flex items-center justify-between gap-1">
             <span
@@ -232,15 +344,16 @@ export const CardView: React.FC<CardViewProps> = ({
             ) : null}
           </div>
 
-          <div className="bg-vintage-cream border border-[#C7A14A] rounded-md px-1.5 py-1 shadow-inner">
+          <div className={`rounded-md px-1.5 py-1 shadow-inner ${frontTheme.titleBoxClass}`}>
             <div
               className={[
-                'font-extrabold text-[#1A110B] text-center leading-tight',
+                'font-extrabold text-center leading-tight',
+                frontTheme.titleTextClass,
                 size === 'sm'
                   ? 'text-[10.5px] line-clamp-2'
                   : size === 'lg'
                     ? 'text-[15px]'
-                    : 'text-[11.5px] sm:text-[12.5px] line-clamp-2',
+                    : 'text-[12px] sm:text-[13px] line-clamp-2',
               ].join(' ')}
             >
               {card.name}
@@ -264,10 +377,10 @@ export const CardView: React.FC<CardViewProps> = ({
           </div>
         </div>
 
-        {/* BOTTOM: Clean Art Deco Ornamental Footer (Description only shown in lg preview) */}
+        {/* BOTTOM: Classic Satirical Subtitle Footer (or full description on lg) */}
         {size === 'lg' ? (
-          <div className="relative z-10 bg-vintage-cream border border-[#C7A14A] rounded-md px-2 py-1.5 shadow-inner">
-            <p className="text-[11.5px] font-medium text-[#1F140C] leading-relaxed text-center">
+          <div className={`relative z-10 rounded-md px-2 py-1.5 shadow-inner ${frontTheme.titleBoxClass}`}>
+            <p className={`text-[11.5px] font-medium leading-relaxed text-center ${frontTheme.titleTextClass}`}>
               {card.description}
             </p>
           </div>
@@ -277,12 +390,21 @@ export const CardView: React.FC<CardViewProps> = ({
             <span className="truncate">ห้ามใช้ตอนนี้</span>
           </div>
         ) : (
-          <div className="relative z-10 flex items-center justify-center gap-1.5 pt-1 border-t border-[#D4AF37]/30">
-            <span className="w-1.5 h-1.5 rotate-45 bg-[#D4AF37]/75 shrink-0" />
-            <span className="text-[8.5px] font-semibold tracking-wider uppercase text-[#E8D5A8]/75 truncate">
+          <div
+            style={{ borderTopColor: frontTheme.footerBorder }}
+            className="relative z-10 flex items-center justify-center gap-1 pt-1 border-t"
+          >
+            <span
+              style={{ backgroundColor: frontTheme.diamondBg }}
+              className="w-1.5 h-1.5 rotate-45 opacity-80 shrink-0"
+            />
+            <span className={`text-[8.5px] font-semibold truncate ${frontTheme.footerTextClass}`}>
               {card.subtitle}
             </span>
-            <span className="w-1.5 h-1.5 rotate-45 bg-[#D4AF37]/75 shrink-0" />
+            <span
+              style={{ backgroundColor: frontTheme.diamondBg }}
+              className="w-1.5 h-1.5 rotate-45 opacity-80 shrink-0"
+            />
           </div>
         )}
       </div>

@@ -83,16 +83,17 @@ const BACK_PALETTES: Record<TableThemeId, BackPalette> = {
     ornament: 'sakura',
   },
   christmas_gala: {
+    // User exact spec: Green outer frame, Red inner frame, White lines & text!
     bgStyle: {
       background:
-        'linear-gradient(160deg, #7A1420 0%, #4A0B14 48%, #0C3822 100%)',
+        'linear-gradient(160deg, #B91C1C 0%, #991B1B 55%, #7F1D1D 100%)',
     },
-    borderHex: '#FDE047',
+    borderHex: '#15803D',
     gradStart: '#FFFFFF',
-    gradMid: '#FDE047',
-    gradEnd: '#D97706',
-    dialFill: '#092B1B',
-    motto: 'MERRY • VIP GALA',
+    gradMid: '#FFFFFF',
+    gradEnd: '#F1F5F9',
+    dialFill: '#7F1D1D',
+    motto: 'MERRY • CHRISTMAS',
     ornament: 'snowflake',
   },
 };
@@ -112,6 +113,7 @@ export const CardBack: React.FC<CardBackProps> = ({
   const arcId = useId();
 
   if (size === 'mini') {
+    const isXmas = effectiveTheme === 'christmas_gala';
     return (
       <div
         style={{
@@ -119,13 +121,13 @@ export const CardBack: React.FC<CardBackProps> = ({
           borderColor: pal.borderHex,
         }}
         className={[
-          'w-[18px] h-[25px] rounded-[3px] border shadow-sm relative overflow-hidden flex items-center justify-center',
+          'w-[18px] h-[25px] rounded-[3px] border-2 shadow-sm relative overflow-hidden flex items-center justify-center',
           className,
         ].join(' ')}
       >
         <div
-          style={{ borderColor: pal.borderHex }}
-          className="w-[12px] h-[19px] border opacity-70 rounded-[1px] flex items-center justify-center"
+          style={{ borderColor: isXmas ? '#FFFFFF' : pal.borderHex }}
+          className="w-[12px] h-[19px] border opacity-80 rounded-[1px] flex items-center justify-center"
         >
           <div
             style={{ borderColor: pal.gradStart }}
@@ -135,6 +137,9 @@ export const CardBack: React.FC<CardBackProps> = ({
       </div>
     );
   }
+
+  const isChristmas = effectiveTheme === 'christmas_gala';
+  const lineHex = isChristmas ? '#FFFFFF' : pal.borderHex;
 
   const sizeClass =
     size === 'sm'
@@ -146,9 +151,12 @@ export const CardBack: React.FC<CardBackProps> = ({
       style={{
         ...pal.bgStyle,
         borderColor: pal.borderHex,
+        boxShadow: isChristmas
+          ? 'inset 0 0 0 4px #15803D, 0 12px 24px rgba(0,0,0,0.65)'
+          : undefined,
       }}
       className={[
-        'relative select-none border-2 shadow-xl overflow-hidden',
+        'relative select-none border-[3px] shadow-xl overflow-hidden',
         sizeClass,
         className,
       ].join(' ')}
@@ -176,32 +184,46 @@ export const CardBack: React.FC<CardBackProps> = ({
           <path id={`textArcBot_${arcId}`} d="M 112 108 A 42 42 0 0 1 28 108" />
         </defs>
 
+        {/* Christmas Green Outer Band -> Red Inner Panel -> Crisp White Lines */}
+        {isChristmas && (
+          <rect
+            x="4"
+            y="4"
+            width="132"
+            height="192"
+            rx="10"
+            fill="none"
+            stroke="#15803D"
+            strokeWidth="6"
+          />
+        )}
+
         {/* Outer Double Frame */}
         <rect
-          x="7"
-          y="7"
-          width="126"
-          height="186"
+          x="8"
+          y="8"
+          width="124"
+          height="184"
           rx="8"
-          stroke={`url(#gold_${arcId})`}
-          strokeWidth="1.6"
+          stroke={isChristmas ? '#FFFFFF' : `url(#gold_${arcId})`}
+          strokeWidth="1.7"
         />
         <rect
-          x="12"
-          y="12"
-          width="116"
-          height="176"
+          x="13"
+          y="13"
+          width="114"
+          height="174"
           rx="5"
-          stroke={pal.borderHex}
-          strokeOpacity="0.65"
-          strokeWidth="1"
+          stroke={lineHex}
+          strokeOpacity={isChristmas ? '0.9' : '0.65'}
+          strokeWidth="1.1"
         />
 
         {/* 4 Geometric Corner Ornaments */}
-        <path d="M12 30 H24 V12 M12 22 H20 V12" stroke={pal.borderHex} strokeWidth="1.2" />
-        <path d="M128 30 H116 V12 M128 22 H120 V12" stroke={pal.borderHex} strokeWidth="1.2" />
-        <path d="M12 170 H24 V188 M12 178 H20 V188" stroke={pal.borderHex} strokeWidth="1.2" />
-        <path d="M128 170 H116 V188 M128 178 H120 V188" stroke={pal.borderHex} strokeWidth="1.2" />
+        <path d="M13 31 H25 V13 M13 23 H21 V13" stroke={lineHex} strokeWidth="1.3" />
+        <path d="M127 31 H115 V13 M127 23 H119 V13" stroke={lineHex} strokeWidth="1.3" />
+        <path d="M13 169 H25 V187 M13 177 H21 V187" stroke={lineHex} strokeWidth="1.3" />
+        <path d="M127 169 H115 V187 M127 177 H119 V187" stroke={lineHex} strokeWidth="1.3" />
 
         {/* Theme-Specific Top & Bottom Emblems */}
         {pal.ornament === 'snowflake' ? (
@@ -294,8 +316,8 @@ export const CardBack: React.FC<CardBackProps> = ({
           cx="70"
           cy="100"
           r="25"
-          stroke={pal.borderHex}
-          strokeOpacity="0.5"
+          stroke={lineHex}
+          strokeOpacity={isChristmas ? '0.85' : '0.5'}
           strokeWidth="1"
           strokeDasharray="2 3"
         />

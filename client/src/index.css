@@ -539,3 +539,53 @@
 .animate-diamond-glint {
   animation: diamond-glint 3.2s ease-in-out infinite;
 }
+
+/* Santa & Reindeer Sleigh Flying Across Christmas Sky + Pure Tech HUD Spin */
+@keyframes santa-fly {
+  0% {
+    transform: translate3d(-260px, 18px, 0) rotate(-3deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(48vw, -16px, 0) rotate(2deg);
+    opacity: 0.95;
+  }
+  92% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(110vw, 12px, 0) rotate(-2deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tech-spin-slow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tech-spin-rev {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-santa-fly {
+  animation: santa-fly 19s linear infinite;
+}
+.animate-tech-spin {
+  animation: tech-spin-slow 34s linear infinite;
+}
+.animate-tech-spin-rev {
+  animation: tech-spin-rev 24s linear infinite;
+}

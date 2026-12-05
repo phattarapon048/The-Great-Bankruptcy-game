@@ -7,7 +7,7 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     tier: 'CRISIS',
     count: 9,
     name: 'ล้มละลาย',
-    subtitle: 'Bankruptcy Crisis',
+    subtitle: 'จั่วโดน = ตกรอบทันที!',
     description:
       'จั่วโดนใบนี้บริษัทล้มละลายและตกรอบทันที! เว้นแต่จะใช้การ์ด "กองทุน" หรือ "กองทุนเจ้าสัว 10 เหรียญ" ช่วยกู้วิกฤต',
   },
@@ -16,16 +16,16 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     tier: 'DEFENSE',
     count: 11,
     name: 'กองทุน',
-    subtitle: 'Emergency Bailout',
+    subtitle: 'กันล้มละลาย + เสียบกลับกอง',
     description:
-      'ช่วยรอดจากการ์ด "ล้มละลาย" และนำการ์ดล้มละลายแอบเสียบกลับเข้ากองจั่วในตำแหน่งใดก็ได้ตามใจชอบ (ไม่สามารถถูกขัดด้วย "กูว่าไม่เวิร์คว่ะ")',
+      'ช่วยรอดจากการ์ด "ล้มละลาย" และนำการ์ดล้มละลายแอบเสียบกลับเข้ากองจั่วในตำแหน่งใดก็ได้ตามใจชอบ (ไม่สามารถถูกขัดด้วย "ขัดขวาง!")',
   },
   COIN_1: {
     type: 'COIN_1',
     tier: 'COIN',
     count: 15,
-    name: 'เหรียญทุน 1',
-    subtitle: 'Capital Coin • 1',
+    name: 'เหรียญ 1฿',
+    subtitle: 'เหรียญทุน 1',
     description:
       'เหรียญทุนมูลค่า 1 เหรียญ เก็บซ่อนในมือรวมกับการ์ดสกิล ใช้ซื้อดีลในตลาดมืด (ต้องจ่ายพอดีเป๊ะ ไม่มีเงินทอน!)',
     coinValue: 1,
@@ -34,8 +34,8 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'COIN_2',
     tier: 'COIN',
     count: 15,
-    name: 'เหรียญทุน 2',
-    subtitle: 'Capital Coin • 2',
+    name: 'เหรียญ 2฿',
+    subtitle: 'เหรียญทุน 2',
     description:
       'เหรียญทุนมูลค่า 2 เหรียญ เก็บซ่อนในมือรวมกับการ์ดสกิล ใช้ซื้อดีลในตลาดมืด (ต้องจ่ายพอดีเป๊ะ ไม่มีเงินทอน!)',
     coinValue: 2,
@@ -44,20 +44,20 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'COIN_3',
     tier: 'COIN',
     count: 15,
-    name: 'เหรียญทุน 3',
-    subtitle: 'Capital Coin • 3',
+    name: 'เหรียญ 3฿',
+    subtitle: 'เหรียญทุน 3',
     description:
       'เหรียญทุนมูลค่า 3 เหรียญ เก็บซ่อนในมือรวมกับการ์ดสกิล ใช้ซื้อดีลในตลาดมืด (ต้องจ่ายพอดีเป๊ะ ไม่มีเงินทอน!)',
     coinValue: 3,
   },
 
-  // Group B: Tier 1 — Rare Skills (3 cards each = 9 cards | Gold/Amethyst)
+  // Group B: Tier 1 — Rare Skills (3 cards each = 9 cards | Border: Gold/Amethyst)
   SEE_FUTURE: {
     type: 'SEE_FUTURE',
     tier: 'TIER_1',
     count: 3,
-    name: 'วงในเค้าว่ามา',
-    subtitle: 'Insider Forecast',
+    name: 'แอบดู 3 ใบ',
+    subtitle: 'วงในเค้าว่ามา',
     description:
       'แอบดูการ์ด 3 ใบบนสุดของกองจั่ว และสลับเรียงลำดับใหม่ได้ตามใจชอบก่อนวางกลับลงไป',
   },
@@ -65,8 +65,8 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'DISCARD_ALL',
     tier: 'TIER_1',
     count: 3,
-    name: 'กูว่าแผนนี้ไม่เวิร์คหรอกเพื่อน',
-    subtitle: 'Corporate Veto (AoE)',
+    name: 'ล้างบางทั้งโต๊ะ',
+    subtitle: 'กูว่าแผนนี้ไม่เวิร์คหรอกเพื่อน',
     description:
       'สั่งให้ CEO ทุกคนบนโต๊ะ (รวมถึงตัวเอง) ทิ้งการ์ดในมือทั้งหมดที่มีประเภทตรงกับการ์ดสกิลใบล่าสุดก่อนหน้านี้',
   },
@@ -74,35 +74,35 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'MIMIC',
     tier: 'TIER_1',
     count: 3,
-    name: 'ไอเดียมึงเป็นของกูแล้ว',
-    subtitle: 'Hostile Copycat',
+    name: 'ก๊อปปี้สกิล',
+    subtitle: 'ไอเดียมึงเป็นของกูแล้ว',
     description:
       'ก๊อปปี้ความสามารถของการ์ดสกิลใบล่าสุดที่ถูกเล่นลงกองทิ้ง (ใช้ได้เฉพาะในเทิร์นตัวเอง)',
   },
 
-  // Group C: Tier 2 — Uncommon Skills (5 cards each = 20 cards | Crimson/Orange)
+  // Group C: Tier 2 — Uncommon Skills (5 cards each = 20 cards | Border: Crimson/Orange)
   SHUFFLE: {
     type: 'SHUFFLE',
     tier: 'TIER_2',
     count: 5,
-    name: 'กูว่าต้องมีการเปลี่ยนแปลง',
-    subtitle: 'Market Shakeup',
+    name: 'สับกองใหม่',
+    subtitle: 'กูว่าต้องมีการเปลี่ยนแปลง',
     description: 'สับกองจั่วใหม่ทั้งหมดทันที',
   },
   STEAL: {
     type: 'STEAL',
     tier: 'TIER_2',
     count: 5,
-    name: 'โดนหนอนกูไปดิ',
-    subtitle: 'Corporate Spy',
+    name: 'สุ่มขโมย 1 ใบ',
+    subtitle: 'โดนหนอนกูไปดิ',
     description: 'เลือกคู่แข่ง 1 คน แล้วสุ่มหยิบการ์ดจากมือเขามาเป็นของเรา 1 ใบ',
   },
   FAVOR: {
     type: 'FAVOR',
     tier: 'TIER_2',
     count: 5,
-    name: 'ช่วยพี่หน่อยน้อง',
-    subtitle: 'Seniority Favor',
+    name: 'ขอการ์ด 1 ใบ',
+    subtitle: 'ช่วยพี่หน่อยน้อง',
     description:
       'เลือกผู้เล่น 1 คน เพื่อขอการ์ด 1 ใบ โดยผู้เล่นคนนั้นจะเป็นคนเลือกการ์ดส่งให้เราเอง',
   },
@@ -110,27 +110,27 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'DRAW_TWO',
     tier: 'TIER_2',
     count: 5,
-    name: 'โดน +2 กูไปดิ',
-    subtitle: 'Debt Dump +2',
+    name: 'โจมตี +2',
+    subtitle: 'โดน +2 กูไปดิ',
     description:
       'จบเทิร์นทันทีโดยไม่ต้องจั่ว และบังคับให้คนถัดไปจั่วเพิ่ม 2 ใบ (ซ้อนทบยอดต่อได้เรื่อยๆ)',
   },
 
-  // Group D: Tier 3 — Common Skills (6 cards each = 30 cards | Royal Blue/Emerald)
+  // Group D: Tier 3 — Common Skills (6 cards each = 30 cards | Border: Royal Blue/Emerald)
   SKIP: {
     type: 'SKIP',
     tier: 'TIER_3',
     count: 6,
-    name: 'ใครจะอยู่ก็อยู่ กูไม่อยู่',
-    subtitle: 'Golden Parachute',
+    name: 'ข้ามเทิร์น',
+    subtitle: 'ใครจะอยู่ก็อยู่ กูไม่อยู่',
     description: 'จบเทิร์นของตัวเองทันทีโดยไม่ต้องจั่วการ์ด (ห้ามใช้หนีโทษ +2)',
   },
   STOP: {
     type: 'STOP',
     tier: 'TIER_3',
     count: 6,
-    name: 'กูว่าไม่เวิร์คว่ะ',
-    subtitle: 'Executive Nope',
+    name: 'ขัดขวาง! (NOPE)',
+    subtitle: 'กูว่าไม่เวิร์คว่ะ',
     description:
       'ลงแทรกได้ทุกเมื่อในช่วง Action Window เพื่อขัดขวางและยกเลิกผลของการ์ดสกิล (หรือดีลตลาดมืดราคา 5 เหรียญลงไป)',
   },
@@ -138,8 +138,8 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'REVERSE',
     tier: 'TIER_3',
     count: 6,
-    name: 'กูให้อีกรอบ',
-    subtitle: 'Board Reversal',
+    name: 'ย้อนกลับ',
+    subtitle: 'กูให้อีกรอบ',
     description:
       'เปลี่ยนทิศทางการวนลำดับผู้เล่น และจบเทิร์นทันทีโดยไม่ต้องจั่ว (หากเหลือ 2 คน มีผลเหมือนข้าม / ห้ามใช้หนีโทษ +2)',
   },
@@ -147,8 +147,8 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'MIRROR',
     tier: 'TIER_3',
     count: 6,
-    name: 'กูไม่รับ',
-    subtitle: 'Deflect Liability',
+    name: 'สะท้อนกลับ',
+    subtitle: 'กูไม่รับ',
     description:
       'ลงแทรกเมื่อตกเป็นเป้าหมายของการ์ดโจมตี เพื่อโยนผลนั้นไปใส่ผู้เล่นคนอื่นที่เลือกแทน',
   },
@@ -156,8 +156,8 @@ export const CARD_DEFINITIONS: Record<CardType, CardDefinition> = {
     type: 'BOTTOM_DRAW',
     tier: 'TIER_3',
     count: 6,
-    name: 'แอบดีลใต้โต๊ะ',
-    subtitle: 'Under-the-Table Draw',
+    name: 'จั่วใต้กอง',
+    subtitle: 'แอบดีลใต้โต๊ะ',
     description: 'จั่วการ์ดจากใต้สุดของกองจั่วแทนใบบนสุดเพื่อจบเทิร์น (ห้ามใช้หนีโทษ +2)',
   },
 };
@@ -256,7 +256,7 @@ export const BLACK_MARKET_DEALS: BlackMarketDealDef[] = [
     zone: 'RETAIL',
     name: 'จ้างนักสืบแอบฉก',
     subtitle: 'Private Investigator',
-    description: 'เทิร์นตัวเอง: เลือกคู่แข่ง 1 คน สุ่มฉกการ์ดจากมือเขามา 1 ใบ (ถูกขัดและโยนต่อได้)',
+    description: 'เทิร์นตัวเอง: เลือกคู่แข่ง 1 คน สุ่มฉกการ์ดจากมือเขามา 1 ใบ (ถูกขัดและสะท้อนได้)',
     interruptible: true,
     needsTarget: true,
   },
@@ -266,7 +266,7 @@ export const BLACK_MARKET_DEALS: BlackMarketDealDef[] = [
     zone: 'RETAIL',
     name: 'ยัดซองสั่งเบรก',
     subtitle: 'Bribe Veto',
-    description: 'ลงแทรกในช่วง Action Window: มีผลเหมือน "กูว่าไม่เวิร์คว่ะ" ยกเลิกการ์ดบนสแต็ก (ถูกขัดกลับได้)',
+    description: 'ลงแทรกในช่วง Action Window: มีผลเหมือน "ขัดขวาง! (NOPE)" ยกเลิกการ์ดบนสแต็ก (ถูกขัดกลับได้)',
     interruptible: true,
     needsTarget: false,
     outOfTurnOnly: true,
