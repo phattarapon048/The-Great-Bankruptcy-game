@@ -29,10 +29,12 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
   const { theme } = useTheme();
   const maxIdx = Math.max(0, reinsert.deckSize); // 0 = Top, maxIdx = Bottom
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [inputText, setInputText] = useState<string>('1');
   const [submitting, setSubmitting] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDragging] = useState<'stack' | 'gauge' | null>(null);
 
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const gaugeRef = useRef<HTMLDivElement | null>(null);
   const lastIdxRef = useRef<number>(0);
 
   const updateIndex = (nextRaw: number) => {
@@ -42,16 +44,19 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
       sound.playTick(false);
     }
     setSelectedIndex(clamped);
+    setInputText(String(clamped + 1));
   };
 
-  const indexFromClientY = (clientY: number) => {
-    const el = trackRef.current;
+  const indexFromRect = (
+    el: HTMLDivElement | null,
+    clientY: number,
+    pad: number
+  ) => {
     if (!el || maxIdx === 0) {
       updateIndex(0);
       return;
     }
     const rect = el.getBoundingClientRect();
-    const pad = 16;
     const usableH = Math.max(1, rect.height - pad * 2);
     const ratio = Math.max(
       0,
@@ -60,21 +65,32 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
     updateIndex(ratio * maxIdx);
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    source: 'stack' | 'gauge'
+  ) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDragging(true);
-    indexFromClientY(e.clientY);
+    setDragging(source);
+    indexFromRect(
+      source === 'gauge' ? gaugeRef.current : trackRef.current,
+      e.clientY,
+      source === 'gauge' ? 8 : 16
+    );
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
-    indexFromClientY(e.clientY);
+    indexFromRect(
+      dragging === 'gauge' ? gaugeRef.current : trackRef.current,
+      e.clientY,
+      dragging === 'gauge' ? 8 : 16
+    );
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
-    setDragging(false);
+    setDragging(null);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -133,16 +149,33 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
             </div>
           </div>
 
-          <div className="shrink-0 text-right">
-            <div className="text-[10px] font-bold text-slate-400 uppercase">
-              ตำแหน่งที่เลือก
-            </div>
-            <div className="text-lg font-black font-mono text-amber-300 leading-none">
-              #{selectedIndex + 1}
-              <span className="text-xs text-slate-400 font-bold">
-                /{maxIdx + 1}
-              </span>
-            </div>
+          <div className="shrink-0 flex items-center gap-1.5">
+            <label className="text-[10.5px] font-bold text-slate-400">
+              ใบที่:
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={maxIdx + 1}
+              value={inputText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setInputText(raw);
+                const parsed = parseInt(raw, 10);
+                if (!Number.isNaN(parsed)) {
+                  const clamped = Math.max(0, Math.min(maxIdx, parsed - 1));
+                  lastIdxRef.current = clamped;
+                  setSelectedIndex(clamped);
+                }
+              }}
+              onBlur={() => setInputText(String(selectedIndex + 1))}
+              className="w-14 px-2 py-1 rounded-xl bg-slate-950 border border-amber-400/60 focus:border-amber-300 outline-none text-center font-mono font-black text-base text-amber-300"
+              title={`พิมพ์เลข 1 ถึง ${maxIdx + 1}`}
+            />
+            <span className="text-xs text-slate-400 font-bold font-mono">
+              /{maxIdx + 1}
+            </span>
           </div>
         </div>
 
@@ -163,14 +196,14 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
               {/* Interactive Vertical Card-Stack Surface (Drag Anywhere Up/Down!) */}
               <div
                 ref={trackRef}
-                onPointerDown={handlePointerDown}
+                onPointerDown={(e) => handlePointerDown(e, 'stack')}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
                 style={{ touchAction: 'none' }}
                 className={[
                   'relative flex-1 min-h-[215px] rounded-2xl bg-gradient-to-b from-slate-900/90 via-[#0C1524] to-slate-950/95 border px-3 py-4 flex flex-col items-center justify-between select-none transition-colors',
-                  dragging
+                  dragging === 'stack'
                     ? 'border-amber-400 cursor-grabbing shadow-[inset_0_0_28px_rgba(251,191,36,0.14)]'
                     : 'border-slate-700/80 cursor-grab hover:border-amber-400/60',
                 ].join(' ')}
@@ -253,15 +286,29 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
                   <ChevronUp className="w-5 h-5" />
                 </button>
 
-                {/* Vertical Position Gauge Track */}
-                <div className="relative flex-1 w-2.5 rounded-full bg-slate-900 border border-slate-700 overflow-hidden my-1">
+                {/* Interactive Vertical Position Gauge Track (Tap or Drag Directly on Bar!) */}
+                <div
+                  ref={gaugeRef}
+                  onPointerDown={(e) => handlePointerDown(e, 'gauge')}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
+                  style={{ touchAction: 'none' }}
+                  title="แตะหรือลากขึ้น-ลงบนหลอดเพื่อเลือกตำแหน่ง"
+                  className="relative flex-1 w-11 flex items-center justify-center cursor-pointer select-none my-1"
+                >
+                  <div className="relative h-full w-3.5 rounded-full bg-slate-900 border border-slate-600 overflow-hidden shadow-inner">
+                    <div
+                      style={{ height: `${Math.max(6, ratio * 100)}%` }}
+                      className="w-full bg-gradient-to-b from-rose-500 via-amber-400 to-emerald-400 transition-all duration-75"
+                    />
+                  </div>
                   <div
-                    style={{ height: `${Math.max(8, ratio * 100)}%` }}
-                    className="w-full bg-gradient-to-b from-rose-500 via-amber-400 to-emerald-400 transition-all duration-100"
-                  />
-                  <div
-                    style={{ top: `calc(${ratio * 100}% - 6px)` }}
-                    className="absolute left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border-2 border-red-500 shadow"
+                    style={{ top: `calc(${ratio * 100}% - 10px)` }}
+                    className={[
+                      'pointer-events-none absolute left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white border-2 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.85)] transition-transform',
+                      dragging === 'gauge' ? 'scale-125' : '',
+                    ].join(' ')}
                   />
                 </div>
 

@@ -71,16 +71,20 @@ export const BGM_TRACKS: BgmTrackDef[] = [
 export interface AudioSettings {
   bgmEnabled: boolean;
   sfxEnabled: boolean;
+  voiceEnabled: boolean;
   bgmVolume: number;
   sfxVolume: number;
+  voiceVolume: number;
   trackId: BgmTrackId;
 }
 
 const DEFAULT_SETTINGS: AudioSettings = {
   bgmEnabled: true,
   sfxEnabled: true,
+  voiceEnabled: true,
   bgmVolume: 0.55,
   sfxVolume: 0.75,
+  voiceVolume: 0.9,
   trackId: 'speakeasy_jazz',
 };
 
@@ -117,6 +121,10 @@ class SoundManager {
           typeof parsed.sfxEnabled === 'boolean'
             ? parsed.sfxEnabled
             : DEFAULT_SETTINGS.sfxEnabled,
+        voiceEnabled:
+          typeof parsed.voiceEnabled === 'boolean'
+            ? parsed.voiceEnabled
+            : DEFAULT_SETTINGS.voiceEnabled,
         bgmVolume:
           typeof parsed.bgmVolume === 'number'
             ? Math.max(0, Math.min(1, parsed.bgmVolume))
@@ -125,6 +133,10 @@ class SoundManager {
           typeof parsed.sfxVolume === 'number'
             ? Math.max(0, Math.min(1, parsed.sfxVolume))
             : DEFAULT_SETTINGS.sfxVolume,
+        voiceVolume:
+          typeof parsed.voiceVolume === 'number'
+            ? Math.max(0, Math.min(1, parsed.voiceVolume))
+            : DEFAULT_SETTINGS.voiceVolume,
         trackId: validTrack,
       };
     } catch {
@@ -176,6 +188,110 @@ class SoundManager {
   public setSfxEnabled(enabled: boolean): void {
     this.settings.sfxEnabled = enabled;
     this.saveSettings();
+  }
+
+  public setVoiceEnabled(enabled: boolean): void {
+    this.settings.voiceEnabled = enabled;
+    this.saveSettings();
+    if (!enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public setVoiceVolume(vol: number): void {
+    this.settings.voiceVolume = Math.max(0, Math.min(1, vol));
+    if (this.settings.voiceVolume > 0 && !this.settings.voiceEnabled) {
+      this.settings.voiceEnabled = true;
+    }
+    this.saveSettings();
+  }
+
+  /**
+   * Speaks a lively Thai game-announcer line using the browser's Web Speech API.
+   */
+  public speakThai(
+    text: string,
+    opts?: { rate?: number; pitch?: number; force?: boolean }
+  ): void {
+    if (!opts?.force && (!this.settings.voiceEnabled || this.settings.voiceVolume <= 0.001)) {
+      return;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'th-TH';
+      utter.volume = Math.max(0, Math.min(1, this.settings.voiceVolume || 0.9));
+      utter.rate = opts?.rate ?? 1.12;
+      utter.pitch = opts?.pitch ?? 1.04;
+
+      const voices = synth.getVoices();
+      const thaiVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith('th')) ?? null;
+      if (thaiVoice) {
+        utter.voice = thaiVoice;
+      }
+      synth.speak(utter);
+    } catch {
+      // ignore if speech synthesis is blocked
+    }
+  }
+
+  public announceSkill(kind: string, targetName?: string): void {
+    switch (kind) {
+      case 'DRAW_TWO':
+        this.speakThai('โจมตี บวกสองครับ!', { rate: 1.16, pitch: 1.08 });
+        break;
+      case 'STOP':
+        this.speakThai('ขัดขวาง! ไม่ให้ผ่านครับ!', { rate: 1.18, pitch: 1.12 });
+        break;
+      case 'BM_5_STOP':
+        this.speakThai('ยัดซองสั่งเบรกครับ!', { rate: 1.16, pitch: 1.06 });
+        break;
+      case 'MIRROR':
+        this.speakThai(
+          targetName ? `สะท้อนกลับ โยนใส่ ${targetName} ครับ!` : 'สะท้อนกลับครับ!',
+          { rate: 1.15, pitch: 1.1 }
+        );
+        break;
+      case 'STEAL':
+        this.speakThai('สุ่มขโมยการ์ดครับ!', { rate: 1.14 });
+        break;
+      case 'BM_4_STEAL':
+        this.speakThai('จ้างนักสืบแอบฉกการ์ดครับ!', { rate: 1.14 });
+        break;
+      case 'FAVOR':
+        this.speakThai('ขอการ์ดหนึ่งใบครับ', { rate: 1.1 });
+        break;
+      case 'SKIP':
+        this.speakThai('ข้ามเทิร์นครับ', { rate: 1.15 });
+        break;
+      case 'REVERSE':
+        this.speakThai('ย้อนกลับทิศทางครับ!', { rate: 1.15, pitch: 1.06 });
+        break;
+      case 'SHUFFLE':
+        this.speakThai('สับกองใหม่ครับ', { rate: 1.14 });
+        break;
+      case 'SEE_FUTURE':
+        this.speakThai('แอบดูโผสามใบบนครับ', { rate: 1.1 });
+        break;
+      case 'DISCARD_ALL':
+        this.speakThai('ล้างบางทั้งโต๊ะครับ!', { rate: 1.16, pitch: 1.08 });
+        break;
+      case 'MIMIC':
+        this.speakThai('ก๊อปปี้สกิลครับ!', { rate: 1.14 });
+        break;
+      case 'BOTTOM_DRAW':
+        this.speakThai('แอบจั่วใต้กองครับ', { rate: 1.12 });
+        break;
+      default:
+        break;
+    }
   }
 
   public setBgmVolume(vol: number): void {

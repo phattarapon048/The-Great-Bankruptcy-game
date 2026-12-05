@@ -111,6 +111,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
   const prevDefuseIdRef = useRef<string | null>(null);
+  const prevIsMyTurnRef = useRef<boolean>(false);
   const skillFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const me = state.players.find((p) => p.id === state.myId);
@@ -156,6 +157,7 @@ export const GameTable: React.FC<GameTableProps> = ({
       }
 
       if (fxKind) {
+        sound.announceSkill(fxKind, top.newTargetName ?? top.targetName);
         if (skillFxTimerRef.current) clearTimeout(skillFxTimerRef.current);
         setActiveSkillEffect({
           key: `${top.id}_${Date.now()}`,
@@ -188,6 +190,7 @@ export const GameTable: React.FC<GameTableProps> = ({
     if (defuseKey && defuseKey !== prevDefuseIdRef.current) {
       prevDefuseIdRef.current = defuseKey;
       sound.playBankruptcyAlarm();
+      sound.speakThai('ระวัง! จั่วโดนล้มละลายครับ!', { rate: 1.15, pitch: 1.1 });
       setShaking(true);
       setTimeout(() => setShaking(false), 550);
     }
@@ -201,14 +204,27 @@ export const GameTable: React.FC<GameTableProps> = ({
     setVisibleBannerId(state.lastBanner.id);
     if (state.lastBanner.survived) {
       sound.playDefuseSuccess();
+      sound.speakThai('รอดตายหวุดหวิดครับ!', { rate: 1.12, pitch: 1.08 });
     } else {
       sound.playBankruptcyAlarm();
+      sound.speakThai(
+        `ซีอีโอ ${state.lastBanner.playerName} ล้มละลาย ตกรอบครับ!`,
+        { rate: 1.08, pitch: 0.96 }
+      );
       setShaking(true);
       setTimeout(() => setShaking(false), 550);
     }
     const t = setTimeout(() => setVisibleBannerId(null), 4000);
     return () => clearTimeout(t);
   }, [state.lastBanner?.id]);
+
+  // Announce when it becomes your turn!
+  useEffect(() => {
+    if (isMyTurn && !prevIsMyTurnRef.current && state.turnSubPhase === 'ACTION') {
+      sound.speakThai('ตาของคุณแล้วครับ', { rate: 1.14 });
+    }
+    prevIsMyTurnRef.current = isMyTurn;
+  }, [isMyTurn, state.turnSubPhase]);
 
   // Clear selection if selected card leaves hand or phase changes away from ACTION
   useEffect(() => {

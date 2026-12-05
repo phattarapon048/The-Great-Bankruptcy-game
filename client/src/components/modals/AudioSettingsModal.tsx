@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import {
   Check,
   Disc3,
+  Mic,
+  MicOff,
   Music,
   Volume2,
   VolumeX,
@@ -42,6 +44,16 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
     sync();
   };
 
+  const handleVoiceToggle = () => {
+    sound.setVoiceEnabled(!settings.voiceEnabled);
+    sync();
+  };
+
+  const handleVoiceVol = (pct: number) => {
+    sound.setVoiceVolume(pct / 100);
+    sync();
+  };
+
   const handleSelectTrack = (id: BgmTrackId) => {
     sound.setTrack(id);
     sync();
@@ -49,6 +61,7 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
 
   const bgmPct = Math.round(settings.bgmVolume * 100);
   const sfxPct = Math.round(settings.sfxVolume * 100);
+  const voicePct = Math.round(settings.voiceVolume * 100);
 
   return (
     <div
@@ -170,6 +183,60 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
                   className="px-2.5 py-1 rounded-lg bg-[#34180D] hover:bg-[#492213] border border-[#D4AF37]/50 text-[11px] font-bold text-[#F5D76E] shrink-0"
                 >
                   ทดสอบเสียง
+                </button>
+              </div>
+            </div>
+
+            {/* Thai Announcer Voiceover Control */}
+            <div className="p-3.5 rounded-2xl bg-[#21100A] border border-[#D4AF37]/40 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {settings.voiceEnabled ? (
+                    <Mic className="w-4 h-4 text-sky-300" />
+                  ) : (
+                    <MicOff className="w-4 h-4 text-stone-500" />
+                  )}
+                  <span className="text-sm font-extrabold text-[#FFF0B3]">
+                    เสียงพากย์ไทย (Voiceover)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-extrabold text-[#F5D76E] w-10 text-right">
+                    {settings.voiceEnabled ? `${voicePct}%` : 'ปิด'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleVoiceToggle}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                      settings.voiceEnabled
+                        ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-200'
+                        : 'bg-stone-900 border-stone-700 text-stone-400'
+                    }`}
+                  >
+                    {settings.voiceEnabled ? 'เปิดอยู่' : 'ปิดเสียง'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={settings.voiceEnabled ? voicePct : 0}
+                  onChange={(e) => handleVoiceVol(Number(e.target.value))}
+                  className="flex-1 accent-[#D4AF37] cursor-pointer h-2 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    sound.speakThai('ยินดีต้อนรับสู่ห้องประชุมเจ้าสัวครับ!', {
+                      force: true,
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-[#34180D] hover:bg-[#492213] border border-[#D4AF37]/50 text-[11px] font-bold text-[#F5D76E] shrink-0"
+                >
+                  ทดสอบพากย์
                 </button>
               </div>
             </div>
