@@ -20,7 +20,11 @@ import { CARD_DEFINITIONS, TARGETED_SKILL_TYPES } from '../../../shared/cards';
 import { sound } from '../sound';
 import { OpponentStrip } from './OpponentStrip';
 import { CenterTable } from './CenterTable';
-import { PlayerHand, getCardPlayability } from './PlayerHand';
+import {
+  DraggingCardInfo,
+  PlayerHand,
+  getCardPlayability,
+} from './PlayerHand';
 import { ActionWindowOverlay } from './ActionWindowOverlay';
 import {
   ChatReactionDrawer,
@@ -74,8 +78,9 @@ export const GameTable: React.FC<GameTableProps> = ({
   onLeaveRoom,
   onOpenRulebook,
 }) => {
-  // Pop-up & Double-Tap-to-Play selection state (replaces blocking confirm modal!)
+  // Pop-up & Double-Tap-to-Play selection state + Drag-to-Play state
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [dragInfo, setDragInfo] = useState<DraggingCardInfo | null>(null);
   const [pendingTargetCard, setPendingTargetCard] = useState<{
     card: Card;
     effectiveSkill: SkillCardType;
@@ -299,9 +304,40 @@ export const GameTable: React.FC<GameTableProps> = ({
 
       {/* Oval VIP Poker Table Arena with Opponents Physically Seated Around Rim */}
       <div className="flex-1 min-h-0 p-1.5 sm:p-3 flex flex-col">
-        <div className="flex-1 min-h-0 rounded-[36px] sm:rounded-[96px] bg-poker-felt border-2 border-[#D4AF37] shadow-[inset_0_0_58px_rgba(0,0,0,0.8),0_0_0_3px_#230C06] flex flex-col overflow-hidden relative">
+        <div
+          className={[
+            'flex-1 min-h-0 rounded-[36px] sm:rounded-[96px] bg-poker-felt border-2 flex flex-col overflow-hidden relative transition-all duration-150',
+            dragInfo?.overTable && dragInfo.canPlay
+              ? 'border-[#FFF0B3] shadow-[inset_0_0_75px_rgba(251,191,36,0.35),0_0_0_3px_#D4AF37]'
+              : dragInfo?.overTable && !dragInfo.canPlay
+                ? 'border-red-400 shadow-[inset_0_0_65px_rgba(239,68,68,0.28),0_0_0_3px_#7F1D1D]'
+                : 'border-[#D4AF37] shadow-[inset_0_0_58px_rgba(0,0,0,0.8),0_0_0_3px_#230C06]',
+          ].join(' ')}
+        >
           {/* Overhead Chandelier Spotlight Cone */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_62%_100%_at_50%_0%,rgba(245,215,110,0.16),transparent_75%)]" />
+
+          {/* Glowing Drop-Zone Beacon Overlay When Dragging a Card Over the Table */}
+          {dragInfo && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+              <div
+                className={[
+                  'px-5 py-2.5 rounded-2xl border-2 backdrop-blur-md font-extrabold text-xs sm:text-sm shadow-2xl transition-all duration-150',
+                  dragInfo.overTable && dragInfo.canPlay
+                    ? 'bg-[#261408]/95 border-[#FFF0B3] text-[#FFF0B3] scale-110 shadow-[0_0_35px_rgba(251,191,36,0.7)]'
+                    : dragInfo.overTable && !dragInfo.canPlay
+                      ? 'bg-red-950/95 border-red-400 text-red-100 scale-105'
+                      : 'bg-[#08241C]/85 border-[#D4AF37]/60 text-[#F5D76E] scale-95 opacity-85',
+                ].join(' ')}
+              >
+                {dragInfo.canPlay
+                  ? dragInfo.overTable
+                    ? `✨ ปล่อยเพื่อลง "${dragInfo.card.name}" ทันที!`
+                    : '⬆️ ลากขึ้นมาวางบนโต๊ะเพื่อลงการ์ด'
+                  : `⚠️ ${dragInfo.disabledReason ?? 'ไม่สามารถลงการ์ดใบนี้ตอนนี้ได้'}`}
+              </div>
+            </div>
+          )}
 
           {/* Opponents Seated Around the Oval Table Perimeter */}
           <OpponentStrip
@@ -359,7 +395,7 @@ export const GameTable: React.FC<GameTableProps> = ({
       {/* Floating Reactions Overlay */}
       <FloatingReactionsOverlay reactions={floatingReactions} />
 
-      {/* Bottom Mahogany Rail Player Hand Tray (Pop-up & Double-Tap Play) */}
+      {/* Bottom Mahogany Rail Player Hand Tray (Drag-to-Play + Pop-up & Double-Tap) */}
       <PlayerHand
         state={state}
         isMyTurn={isMyTurn}
@@ -368,6 +404,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         onTapCard={handleTapHandCard}
         onConfirmPlaySelected={(card) => void executePlayCard(card)}
         onClearSelection={() => setSelectedCardId(null)}
+        onDragStateChange={setDragInfo}
         onDraw={() => {
           setSelectedCardId(null);
           void onDraw();
