@@ -9,6 +9,7 @@ import {
   Flame,
   LogOut,
   Music,
+  Palette,
   Play,
   Shield,
   Skull,
@@ -37,6 +38,7 @@ interface LobbyProps {
   onLeaveRoom: () => Promise<void>;
   onOpenRulebook: () => void;
   onOpenAudioSettings: () => void;
+  onOpenThemePicker: () => void;
 }
 
 export const Lobby: React.FC<LobbyProps> = ({
@@ -53,6 +55,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   onLeaveRoom,
   onOpenRulebook,
   onOpenAudioSettings,
+  onOpenThemePicker,
 }) => {
   const [name, setName] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState<string>(CEO_AVATARS[0].id);
@@ -109,6 +112,14 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenThemePicker}
+                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700"
+                title="เปลี่ยนธีมโต๊ะ"
+              >
+                <Palette className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 onClick={onOpenAudioSettings}
@@ -580,11 +591,19 @@ export const Lobby: React.FC<LobbyProps> = ({
             <div className="flex items-center gap-3">
               <button
                 type="button"
+                onClick={onOpenThemePicker}
+                className="text-slate-300 hover:text-amber-300 font-semibold flex items-center gap-1"
+              >
+                <Palette className="w-3.5 h-3.5 text-amber-400" />
+                ธีม
+              </button>
+              <button
+                type="button"
                 onClick={onOpenAudioSettings}
                 className="text-slate-300 hover:text-amber-300 font-semibold flex items-center gap-1"
               >
                 <Music className="w-3.5 h-3.5 text-amber-400" />
-                เสียง / เพลง
+                เสียง
               </button>
               <button
                 type="button"
@@ -592,7 +611,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 className="text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                คู่มือการ์ด
+                คู่มือ
               </button>
             </div>
           </div>

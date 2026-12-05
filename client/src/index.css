@@ -47,7 +47,7 @@
   background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
 }
 
-/* VIP 1920s Underground Poker Felt with Chandelier Spotlight */
+/* VIP 1920s Underground Poker Felt (Default: wallstreet_vip) */
 .bg-poker-felt {
   background-color: #0b3b2e;
   background-image:
@@ -68,7 +68,7 @@
     );
 }
 
-/* Rich Dark Mahogany Wood Table Rail */
+/* Rich Dark Mahogany Wood Table Rail (Default: wallstreet_vip) */
 .bg-mahogany-rail {
   background-color: #3b180e;
   background-image:
@@ -80,6 +80,77 @@
       transparent 2px,
       transparent 11px
     );
+}
+
+/* ===== THEME 2: Crimson Casino Royale ===== */
+[data-theme="crimson_royale"] .bg-poker-felt {
+  background-color: #4a0a14;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 45%, rgba(255, 210, 110, 0.15) 0%, rgba(122, 16, 34, 0.65) 36%, rgba(74, 10, 20, 0.94) 70%, rgba(30, 3, 8, 0.99) 100%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0px, rgba(255, 255, 255, 0.014) 1px, transparent 1px, transparent 4px);
+}
+[data-theme="crimson_royale"] .bg-mahogany-rail {
+  background-color: #16090c;
+  background-image: linear-gradient(180deg, #271015 0%, #17090c 50%, #0b0406 100%);
+}
+
+/* ===== THEME 3: Royal Obsidian Marble ===== */
+[data-theme="obsidian_marble"] .bg-poker-felt {
+  background-color: #111318;
+  background-image:
+    radial-gradient(ellipse 66% 56% at 50% 45%, rgba(229, 193, 88, 0.13) 0%, rgba(32, 36, 46, 0.72) 40%, rgba(15, 17, 23, 0.96) 76%, #07080b 100%),
+    linear-gradient(125deg, transparent 22%, rgba(229, 193, 88, 0.07) 23%, transparent 24.5%, transparent 62%, rgba(255, 255, 255, 0.04) 63%, transparent 64.5%),
+    linear-gradient(35deg, transparent 40%, rgba(229, 193, 88, 0.05) 41%, transparent 42.5%);
+}
+[data-theme="obsidian_marble"] .bg-mahogany-rail {
+  background-color: #0e0f14;
+  background-image: linear-gradient(180deg, #1d2029 0%, #11131a 55%, #07080b 100%);
+}
+
+/* ===== THEME 4: Cyberpunk Stock Exchange 2099 ===== */
+[data-theme="cyberpunk_2099"] .bg-poker-felt {
+  background-color: #09132e;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 45%, rgba(34, 211, 238, 0.17) 0%, rgba(30, 27, 75, 0.65) 42%, rgba(9, 16, 42, 0.95) 75%, #040615 100%),
+    linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(217, 70, 239, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 34px 34px, 34px 34px;
+}
+[data-theme="cyberpunk_2099"] .bg-mahogany-rail {
+  background-color: #0b091c;
+  background-image: linear-gradient(180deg, #181136 0%, #0c0920 55%, #060412 100%);
+}
+
+/* ===== THEME 5: Sakura Yakuza Lounge ===== */
+[data-theme="sakura_yakuza"] .bg-poker-felt {
+  background-color: #1c0f2b;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 45%, rgba(249, 168, 212, 0.15) 0%, rgba(64, 24, 74, 0.62) 38%, rgba(28, 15, 43, 0.94) 72%, #0e0717 100%),
+    radial-gradient(circle at 18% 22%, rgba(244, 114, 182, 0.14) 0px, transparent 22%),
+    radial-gradient(circle at 82% 76%, rgba(244, 114, 182, 0.12) 0px, transparent 22%);
+}
+[data-theme="sakura_yakuza"] .bg-mahogany-rail {
+  background-color: #240c18;
+  background-image: linear-gradient(180deg, #3b1326 0%, #240c18 55%, #12050c 100%);
+}
+
+/* ===== THEME 6: Christmas VIP Gala ===== */
+[data-theme="christmas_gala"] .bg-poker-felt {
+  background-color: #0a3622;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 45%, rgba(253, 224, 71, 0.18) 0%, rgba(16, 86, 52, 0.62) 38%, rgba(10, 54, 34, 0.94) 72%, #051c12 100%),
+    radial-gradient(2px 2px at 14% 24%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(2px 2px at 32% 72%, rgba(254, 240, 138, 0.5), transparent),
+    radial-gradient(2.5px 2.5px at 78% 18%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(2px 2px at 86% 68%, rgba(254, 240, 138, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 62% 35%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 22% 52%, rgba(255, 255, 255, 0.4), transparent);
+}
+[data-theme="christmas_gala"] .bg-mahogany-rail {
+  background-color: #4f0e16;
+  background-image:
+    linear-gradient(180deg, #6b1420 0%, #4b0d16 55%, #2b060b 100%),
+    repeating-linear-gradient(45deg, rgba(253, 224, 71, 0.04) 0px, rgba(253, 224, 71, 0.04) 6px, transparent 6px, transparent 18px);
 }
 
 /* Vintage Walnut Wood Card Surface */

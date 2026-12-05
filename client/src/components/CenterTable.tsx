@@ -16,6 +16,7 @@ import { getAvatarById } from '../../../shared/avatars';
 import { CardView } from './CardView';
 import { CardBack } from './CardBack';
 import { getOrderedOpponentsWithSeats } from './OpponentStrip';
+import { useTheme } from '../theme';
 
 interface CenterTableProps {
   state: ClientGameState;
@@ -36,6 +37,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
   onDraw,
   onTapTableBackground,
 }) => {
+  const { theme } = useTheme();
   const [logExpanded, setLogExpanded] = useState(false);
   const [turnSecondsLeft, setTurnSecondsLeft] = useState<number | null>(null);
   const [flyAnim, setFlyAnim] = useState<{ key: number; origin: FlyOrigin } | null>(
@@ -194,9 +196,15 @@ export const CenterTable: React.FC<CenterTableProps> = ({
       onClick={onTapTableBackground}
       className="flex-1 flex flex-col items-center justify-center pt-[96px] sm:pt-[118px] pb-2 px-[72px] sm:px-[144px] gap-2.5 min-h-0 relative"
     >
-      {/* Decorative Gold Art Deco Table Oval Line on Felt */}
-      <div className="pointer-events-none absolute inset-x-6 sm:inset-x-14 inset-y-4 rounded-[55px] sm:rounded-[110px] border border-[#D4AF37]/25 shadow-[inset_0_0_45px_rgba(0,0,0,0.3)]" />
-      <div className="pointer-events-none absolute inset-x-8 sm:inset-x-16 inset-y-6 rounded-[48px] sm:rounded-[102px] border border-[#D4AF37]/12" />
+      {/* Decorative Themed Art Deco Table Oval Line on Felt */}
+      <div
+        style={{ borderColor: theme.ovalAccent }}
+        className="pointer-events-none absolute inset-x-6 sm:inset-x-14 inset-y-4 rounded-[55px] sm:rounded-[110px] border shadow-[inset_0_0_45px_rgba(0,0,0,0.3)]"
+      />
+      <div
+        style={{ borderColor: theme.ovalAccent, opacity: 0.45 }}
+        className="pointer-events-none absolute inset-x-8 sm:inset-x-16 inset-y-6 rounded-[48px] sm:rounded-[102px] border"
+      />
 
       {/* UNMISTAKABLE Active Turn Indicator Plaque (Avatar + Large Name + Timer + Direction) */}
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 max-w-xl">

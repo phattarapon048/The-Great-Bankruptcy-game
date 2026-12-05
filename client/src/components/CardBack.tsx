@@ -1,31 +1,136 @@
 import React, { useId } from 'react';
+import { TableThemeId, useTheme } from '../theme';
 
 interface CardBackProps {
   size?: 'mini' | 'sm' | 'md';
+  overrideThemeId?: TableThemeId;
   className?: string;
 }
 
+interface BackPalette {
+  bgStyle: React.CSSProperties;
+  borderHex: string;
+  gradStart: string;
+  gradMid: string;
+  gradEnd: string;
+  dialFill: string;
+  motto: string;
+  ornament: 'deco' | 'diamond' | 'marble' | 'cyber' | 'sakura' | 'snowflake';
+}
+
+const BACK_PALETTES: Record<TableThemeId, BackPalette> = {
+  wallstreet_vip: {
+    bgStyle: {
+      background: 'linear-gradient(160deg, #3c2012 0%, #261209 55%, #1a0c05 100%)',
+    },
+    borderHex: '#D4AF37',
+    gradStart: '#FFF0B3',
+    gradMid: '#D4AF37',
+    gradEnd: '#9B7014',
+    dialFill: '#180B05',
+    motto: 'WALL ST • 1929',
+    ornament: 'deco',
+  },
+  crimson_royale: {
+    bgStyle: {
+      background: 'linear-gradient(160deg, #68101E 0%, #3F0812 55%, #210308 100%)',
+    },
+    borderHex: '#F5C542',
+    gradStart: '#FFF4C2',
+    gradMid: '#F5C542',
+    gradEnd: '#B37B12',
+    dialFill: '#24050A',
+    motto: 'CASINO ROYALE',
+    ornament: 'diamond',
+  },
+  obsidian_marble: {
+    bgStyle: {
+      background:
+        'linear-gradient(135deg, #222631 0%, #11131A 48%, #07080B 100%)',
+    },
+    borderHex: '#E5C158',
+    gradStart: '#FFFFFF',
+    gradMid: '#E5C158',
+    gradEnd: '#967222',
+    dialFill: '#0A0B0F',
+    motto: 'TYCOON VAULT',
+    ornament: 'marble',
+  },
+  cyberpunk_2099: {
+    bgStyle: {
+      background:
+        'linear-gradient(160deg, #16103C 0%, #0A1538 55%, #050819 100%)',
+    },
+    borderHex: '#22D3EE',
+    gradStart: '#A5F3FC',
+    gradMid: '#22D3EE',
+    gradEnd: '#C026D3',
+    dialFill: '#060A1E',
+    motto: 'EXCHANGE • 2099',
+    ornament: 'cyber',
+  },
+  sakura_yakuza: {
+    bgStyle: {
+      background:
+        'linear-gradient(160deg, #3B1228 0%, #210C2E 55%, #12071A 100%)',
+    },
+    borderHex: '#F472B6',
+    gradStart: '#FCE7F3',
+    gradMid: '#F472B6',
+    gradEnd: '#D4AF37',
+    dialFill: '#1B0A20',
+    motto: 'TOKYO LOUNGE',
+    ornament: 'sakura',
+  },
+  christmas_gala: {
+    bgStyle: {
+      background:
+        'linear-gradient(160deg, #7A1420 0%, #4A0B14 48%, #0C3822 100%)',
+    },
+    borderHex: '#FDE047',
+    gradStart: '#FFFFFF',
+    gradMid: '#FDE047',
+    gradEnd: '#D97706',
+    dialFill: '#092B1B',
+    motto: 'MERRY • VIP GALA',
+    ornament: 'snowflake',
+  },
+};
+
 /**
- * Vintage 1920s Wall Street Card Back:
- * Dark walnut wood base, geometric Art Deco gold frame, central clock dial
- * and curved metallic gold text "BUSINESS TIME".
+ * Themed Card Back supporting all 6 Table Themes while preserving the signature
+ * "BUSINESS TIME" pocket-watch clock dial identity.
  */
 export const CardBack: React.FC<CardBackProps> = ({
   size = 'md',
+  overrideThemeId,
   className = '',
 }) => {
+  const { themeId: activeThemeId } = useTheme();
+  const effectiveTheme = overrideThemeId ?? activeThemeId;
+  const pal = BACK_PALETTES[effectiveTheme] ?? BACK_PALETTES.wallstreet_vip;
   const arcId = useId();
 
   if (size === 'mini') {
     return (
       <div
+        style={{
+          ...pal.bgStyle,
+          borderColor: pal.borderHex,
+        }}
         className={[
-          'w-[18px] h-[25px] rounded-[3px] bg-walnut-wood border border-[#D4AF37]/85 shadow-sm relative overflow-hidden flex items-center justify-center',
+          'w-[18px] h-[25px] rounded-[3px] border shadow-sm relative overflow-hidden flex items-center justify-center',
           className,
         ].join(' ')}
       >
-        <div className="w-[12px] h-[19px] border border-[#D4AF37]/55 rounded-[1px] flex items-center justify-center">
-          <div className="w-2 h-2 rounded-full border border-[#F5D76E]" />
+        <div
+          style={{ borderColor: pal.borderHex }}
+          className="w-[12px] h-[19px] border opacity-70 rounded-[1px] flex items-center justify-center"
+        >
+          <div
+            style={{ borderColor: pal.gradStart }}
+            className="w-2 h-2 rounded-full border"
+          />
         </div>
       </div>
     );
@@ -38,8 +143,12 @@ export const CardBack: React.FC<CardBackProps> = ({
 
   return (
     <div
+      style={{
+        ...pal.bgStyle,
+        borderColor: pal.borderHex,
+      }}
       className={[
-        'relative select-none bg-walnut-wood border-2 border-[#D4AF37] shadow-xl overflow-hidden',
+        'relative select-none border-2 shadow-xl overflow-hidden',
         sizeClass,
         className,
       ].join(' ')}
@@ -59,16 +168,15 @@ export const CardBack: React.FC<CardBackProps> = ({
             y2="200"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#FFF0B3" />
-            <stop offset="40%" stopColor="#D4AF37" />
-            <stop offset="75%" stopColor="#F5D76E" />
-            <stop offset="100%" stopColor="#9B7014" />
+            <stop offset="0%" stopColor={pal.gradStart} />
+            <stop offset="50%" stopColor={pal.gradMid} />
+            <stop offset="100%" stopColor={pal.gradEnd} />
           </linearGradient>
           <path id={`textArcTop_${arcId}`} d="M 24 102 A 46 46 0 0 1 116 102" />
           <path id={`textArcBot_${arcId}`} d="M 112 108 A 42 42 0 0 1 28 108" />
         </defs>
 
-        {/* Outer Art Deco Double Frame */}
+        {/* Outer Double Frame */}
         <rect
           x="7"
           y="7"
@@ -84,23 +192,70 @@ export const CardBack: React.FC<CardBackProps> = ({
           width="116"
           height="176"
           rx="5"
-          stroke="#D4AF37"
+          stroke={pal.borderHex}
           strokeOpacity="0.65"
           strokeWidth="1"
         />
 
-        {/* 4 Geometric Art Deco Corner Ornaments */}
-        <path d="M12 30 H24 V12 M12 22 H20 V12" stroke="#D4AF37" strokeWidth="1.2" />
-        <path d="M128 30 H116 V12 M128 22 H120 V12" stroke="#D4AF37" strokeWidth="1.2" />
-        <path d="M12 170 H24 V188 M12 178 H20 V188" stroke="#D4AF37" strokeWidth="1.2" />
-        <path d="M128 170 H116 V188 M128 178 H120 V188" stroke="#D4AF37" strokeWidth="1.2" />
+        {/* 4 Geometric Corner Ornaments */}
+        <path d="M12 30 H24 V12 M12 22 H20 V12" stroke={pal.borderHex} strokeWidth="1.2" />
+        <path d="M128 30 H116 V12 M128 22 H120 V12" stroke={pal.borderHex} strokeWidth="1.2" />
+        <path d="M12 170 H24 V188 M12 178 H20 V188" stroke={pal.borderHex} strokeWidth="1.2" />
+        <path d="M128 170 H116 V188 M128 178 H120 V188" stroke={pal.borderHex} strokeWidth="1.2" />
 
-        {/* Art Deco Vertical Diamonds */}
-        <path d="M70 16 V42 M70 158 V184" stroke="#D4AF37" strokeOpacity="0.5" strokeWidth="1.2" />
-        <polygon points="70,18 75,26 70,34 65,26" fill="#D4AF37" fillOpacity="0.75" />
-        <polygon points="70,166 75,174 70,182 65,174" fill="#D4AF37" fillOpacity="0.75" />
+        {/* Theme-Specific Top & Bottom Emblems */}
+        {pal.ornament === 'snowflake' ? (
+          <>
+            {/* Christmas Golden Snowflakes */}
+            {[26, 174].map((cy) => (
+              <g key={cy} stroke={pal.gradStart} strokeWidth="1.4" strokeLinecap="round">
+                <line x1="70" y1={cy - 9} x2="70" y2={cy + 9} />
+                <line x1="61" y1={cy} x2="79" y2={cy} />
+                <line x1="64" y1={cy - 6} x2="76" y2={cy + 6} />
+                <line x1="76" y1={cy - 6} x2="64" y2={cy + 6} />
+              </g>
+            ))}
+          </>
+        ) : pal.ornament === 'sakura' ? (
+          <>
+            {/* Sakura Blossom 5-Petal Motifs */}
+            {[26, 174].map((cy) => (
+              <g key={cy} fill={pal.gradMid} fillOpacity="0.85">
+                {[0, 72, 144, 216, 288].map((deg) => {
+                  const rad = (deg * Math.PI) / 180;
+                  return (
+                    <circle
+                      key={deg}
+                      cx={70 + Math.sin(rad) * 5.2}
+                      cy={cy - Math.cos(rad) * 5.2}
+                      r="3.2"
+                    />
+                  );
+                })}
+                <circle cx="70" cy={cy} r="2.2" fill="#FDE047" />
+              </g>
+            ))}
+          </>
+        ) : pal.ornament === 'cyber' ? (
+          <>
+            {/* Cyberpunk Circuit Traces */}
+            <path d="M35 24 H58 L64 30 H76 L82 24 H105" stroke="#22D3EE" strokeWidth="1.4" />
+            <path d="M35 176 H58 L64 170 H76 L82 176 H105" stroke="#E879F9" strokeWidth="1.4" />
+            <circle cx="35" cy="24" r="2.5" fill="#22D3EE" />
+            <circle cx="105" cy="24" r="2.5" fill="#22D3EE" />
+            <circle cx="35" cy="176" r="2.5" fill="#E879F9" />
+            <circle cx="105" cy="176" r="2.5" fill="#E879F9" />
+          </>
+        ) : (
+          <>
+            {/* Classic Art Deco / Royale / Obsidian Diamonds */}
+            <path d="M70 16 V42 M70 158 V184" stroke={pal.borderHex} strokeOpacity="0.5" strokeWidth="1.2" />
+            <polygon points="70,18 76,26 70,34 64,26" fill={pal.borderHex} fillOpacity="0.85" />
+            <polygon points="70,166 76,174 70,182 64,174" fill={pal.borderHex} fillOpacity="0.85" />
+          </>
+        )}
 
-        {/* Curved Gold Text "BUSINESS TIME" */}
+        {/* Curved Metallic Text "BUSINESS TIME" */}
         <text
           fill={`url(#gold_${arcId})`}
           fontSize="10.2"
@@ -114,24 +269,24 @@ export const CardBack: React.FC<CardBackProps> = ({
         </text>
 
         <text
-          fill="#D4AF37"
-          fillOpacity="0.8"
-          fontSize="6.8"
+          fill={pal.gradStart}
+          fillOpacity="0.82"
+          fontSize="6.6"
           fontWeight="700"
-          letterSpacing="1.8"
+          letterSpacing="1.6"
           fontFamily="Kanit, Prompt, serif"
         >
           <textPath href={`#textArcBot_${arcId}`} startOffset="50%" textAnchor="middle">
-            WALL ST • 1929
+            {pal.motto}
           </textPath>
         </text>
 
-        {/* Central Vintage Pocket-Watch Clock Dial */}
+        {/* Central Pocket-Watch Clock Dial */}
         <circle
           cx="70"
           cy="100"
           r="30"
-          fill="#180B05"
+          fill={pal.dialFill}
           stroke={`url(#gold_${arcId})`}
           strokeWidth="2.2"
         />
@@ -139,7 +294,7 @@ export const CardBack: React.FC<CardBackProps> = ({
           cx="70"
           cy="100"
           r="25"
-          stroke="#D4AF37"
+          stroke={pal.borderHex}
           strokeOpacity="0.5"
           strokeWidth="1"
           strokeDasharray="2 3"
@@ -157,20 +312,19 @@ export const CardBack: React.FC<CardBackProps> = ({
               y1={100 - r1 * Math.cos(angle)}
               x2={70 + r2 * Math.sin(angle)}
               y2={100 - r2 * Math.cos(angle)}
-              stroke="#F5D76E"
+              stroke={pal.gradStart}
               strokeWidth={isQuarter ? '2' : '1.1'}
               strokeLinecap="round"
             />
           );
         })}
 
-        {/* Ornate Clock Hands */}
         <line
           x1="70"
           y1="100"
           x2="58"
           y2="91"
-          stroke="#FFF0B3"
+          stroke={pal.gradStart}
           strokeWidth="2.4"
           strokeLinecap="round"
         />
@@ -179,11 +333,11 @@ export const CardBack: React.FC<CardBackProps> = ({
           y1="100"
           x2="84"
           y2="87"
-          stroke="#D4AF37"
+          stroke={pal.gradMid}
           strokeWidth="1.8"
           strokeLinecap="round"
         />
-        <circle cx="70" cy="100" r="3" fill="#F5D76E" stroke="#261209" strokeWidth="1" />
+        <circle cx="70" cy="100" r="3" fill={pal.gradStart} stroke={pal.dialFill} strokeWidth="1" />
       </svg>
     </div>
   );

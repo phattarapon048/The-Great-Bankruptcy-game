@@ -4,10 +4,12 @@ import {
   LogOut,
   MessageSquare,
   Music,
+  Palette,
   ShieldCheck,
   Skull,
   TrendingDown,
 } from 'lucide-react';
+import { useTheme } from '../theme';
 import {
   BlackMarketDealType,
   Card,
@@ -58,6 +60,7 @@ interface GameTableProps {
   onLeaveRoom: () => Promise<void>;
   onOpenRulebook: () => void;
   onOpenAudioSettings: () => void;
+  onOpenThemePicker: () => void;
 }
 
 export const GameTable: React.FC<GameTableProps> = ({
@@ -78,7 +81,9 @@ export const GameTable: React.FC<GameTableProps> = ({
   onLeaveRoom,
   onOpenRulebook,
   onOpenAudioSettings,
+  onOpenThemePicker,
 }) => {
+  const { theme } = useTheme();
   // Pop-up & Double-Tap-to-Play selection state + Drag-to-Play state
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [dragInfo, setDragInfo] = useState<DraggingCardInfo | null>(null);
@@ -215,8 +220,11 @@ export const GameTable: React.FC<GameTableProps> = ({
         shaking ? 'animate-screen-shake' : '',
       ].join(' ')}
     >
-      {/* Top 1920s Walnut & Brass Header Bar */}
-      <header className="shrink-0 h-12 px-3 sm:px-4 border-b border-[#D4AF37]/60 bg-[#1B0B06]/95 backdrop-blur flex items-center justify-between gap-2 z-30 shadow-md">
+      {/* Top Themed Header Bar */}
+      <header
+        style={{ borderBottomColor: `${theme.borderAccent}99` }}
+        className={`shrink-0 h-12 px-3 sm:px-4 border-b ${theme.headerBg} backdrop-blur flex items-center justify-between gap-2 z-30 shadow-md`}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#D4AF37]/30 to-[#3B180E] border border-[#D4AF37]/70 flex items-center justify-center text-[#F5D76E] shrink-0">
             <TrendingDown className="w-4 h-4" />
@@ -252,12 +260,24 @@ export const GameTable: React.FC<GameTableProps> = ({
 
           <button
             type="button"
+            onClick={onOpenThemePicker}
+            style={{ borderColor: `${theme.borderAccent}99`, color: theme.accentText }}
+            className="px-2.5 py-1.5 rounded-xl bg-black/35 hover:bg-black/55 border text-xs font-bold flex items-center gap-1"
+            title="เปลี่ยนธีมโต๊ะ & หลังการ์ด"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">ธีม</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenAudioSettings}
-            className="px-2.5 py-1.5 rounded-xl bg-[#2B130B] hover:bg-[#3B1B10] border border-[#D4AF37]/65 text-[#F5D76E] text-xs font-bold flex items-center gap-1"
+            style={{ borderColor: `${theme.borderAccent}99`, color: theme.accentText }}
+            className="px-2.5 py-1.5 rounded-xl bg-black/35 hover:bg-black/55 border text-xs font-bold flex items-center gap-1"
             title="ตั้งค่าระดับเสียง & เลือกเพลงพื้นหลัง"
           >
             <Music className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">เสียง / เพลง</span>
+            <span className="hidden md:inline">เสียง / เพลง</span>
           </button>
 
           <button
@@ -292,13 +312,18 @@ export const GameTable: React.FC<GameTableProps> = ({
       {/* Oval VIP Poker Table Arena with Opponents Physically Seated Around Rim */}
       <div className="flex-1 min-h-0 p-1.5 sm:p-3 flex flex-col">
         <div
+          style={
+            !dragInfo?.overTable
+              ? { borderColor: theme.borderAccent }
+              : undefined
+          }
           className={[
             'flex-1 min-h-0 rounded-[36px] sm:rounded-[96px] bg-poker-felt border-2 flex flex-col overflow-hidden relative transition-all duration-150',
             dragInfo?.overTable && dragInfo.canPlay
               ? 'border-[#FFF0B3] shadow-[inset_0_0_75px_rgba(251,191,36,0.35),0_0_0_3px_#D4AF37]'
               : dragInfo?.overTable && !dragInfo.canPlay
                 ? 'border-red-400 shadow-[inset_0_0_65px_rgba(239,68,68,0.28),0_0_0_3px_#7F1D1D]'
-                : 'border-[#D4AF37] shadow-[inset_0_0_58px_rgba(0,0,0,0.8),0_0_0_3px_#230C06]',
+                : 'shadow-[inset_0_0_58px_rgba(0,0,0,0.8),0_0_0_3px_rgba(0,0,0,0.65)]',
           ].join(' ')}
         >
           {/* Overhead Chandelier Spotlight Cone */}

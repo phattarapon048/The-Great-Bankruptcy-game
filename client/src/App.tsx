@@ -21,6 +21,7 @@ import { GameTable } from './components/GameTable';
 import { WinnerScreen } from './components/WinnerScreen';
 import { RulebookModal } from './components/modals/RulebookModal';
 import { AudioSettingsModal } from './components/modals/AudioSettingsModal';
+import { ThemePickerModal } from './components/modals/ThemePickerModal';
 
 export const App: React.FC = () => {
   const [connected, setConnected] = useState<boolean>(socket.connected);
@@ -30,6 +31,7 @@ export const App: React.FC = () => {
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [showRulebook, setShowRulebook] = useState<boolean>(false);
   const [showAudioSettings, setShowAudioSettings] = useState<boolean>(false);
+  const [showThemePicker, setShowThemePicker] = useState<boolean>(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showError = useCallback((msg: string) => {
@@ -287,6 +289,7 @@ export const App: React.FC = () => {
           onLeaveRoom={handleLeaveRoom}
           onOpenRulebook={() => setShowRulebook(true)}
           onOpenAudioSettings={() => setShowAudioSettings(true)}
+          onOpenThemePicker={() => setShowThemePicker(true)}
         />
       ) : gameState.phase === 'GAME_OVER' ? (
         <WinnerScreen
@@ -313,12 +316,16 @@ export const App: React.FC = () => {
           onLeaveRoom={handleLeaveRoom}
           onOpenRulebook={() => setShowRulebook(true)}
           onOpenAudioSettings={() => setShowAudioSettings(true)}
+          onOpenThemePicker={() => setShowThemePicker(true)}
         />
       )}
 
       {showRulebook && <RulebookModal onClose={() => setShowRulebook(false)} />}
       {showAudioSettings && (
         <AudioSettingsModal onClose={() => setShowAudioSettings(false)} />
+      )}
+      {showThemePicker && (
+        <ThemePickerModal onClose={() => setShowThemePicker(false)} />
       )}
     </div>
   );
