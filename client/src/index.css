@@ -932,21 +932,116 @@
   50% { transform: scale(1.08) rotate(4deg); }
 }
 
-.animate-art-spin { animation: art-spin-smooth 3.8s linear infinite; }
-.animate-art-float { animation: art-float-smooth 2.2s ease-in-out infinite; }
-.animate-art-tilt { animation: art-float-tilt 2.4s ease-in-out infinite; }
-.animate-art-sway { animation: art-parachute-sway 2.6s ease-in-out infinite; }
-.animate-art-eye { animation: art-eye-look 2.8s ease-in-out infinite; }
-.animate-art-sneak { animation: art-sneak-peek 2.6s ease-in-out infinite; }
-.animate-art-mimic-a { animation: art-mimic-a 2.2s ease-in-out infinite; }
-.animate-art-mimic-b { animation: art-mimic-b 2.2s ease-in-out infinite; }
-.animate-art-shuffle-a { animation: art-shuffle-a 1.8s ease-in-out infinite; }
-.animate-art-shuffle-b { animation: art-shuffle-b 1.8s ease-in-out infinite; }
-.animate-art-bottom { animation: art-bottom-slide 2.0s ease-in-out infinite; }
-.animate-art-reflect-l { animation: art-reflect-l 1.9s ease-in-out infinite; }
-.animate-art-reflect-r { animation: art-reflect-r 1.9s ease-in-out infinite; }
-.animate-art-plus2 { animation: art-plus2-beat 1.8s ease-in-out infinite; }
-.animate-art-veto { animation: art-veto-thump 2.0s ease-in-out infinite; }
-.animate-art-skull { animation: art-skull-tremble 2.2s ease-in-out infinite; }
-.animate-art-shred { animation: art-shred-feed 1.9s ease-in-out infinite; }
-.animate-art-coin { animation: art-coin-gleam 2.4s ease-in-out infinite; }
+.animate-art-spin,
+.group:hover .art-anim-spin,
+.group:active .art-anim-spin,
+.group[data-animated="true"] .art-anim-spin {
+  animation: art-spin-smooth 3.8s linear infinite;
+}
+.animate-art-float,
+.group:hover .art-anim-float,
+.group:active .art-anim-float,
+.group[data-animated="true"] .art-anim-float {
+  animation: art-float-smooth 2.2s ease-in-out infinite;
+}
+.animate-art-tilt,
+.group:hover .art-anim-tilt,
+.group:active .art-anim-tilt,
+.group[data-animated="true"] .art-anim-tilt {
+  animation: art-float-tilt 2.4s ease-in-out infinite;
+}
+.animate-art-sway,
+.group:hover .art-anim-sway,
+.group:active .art-anim-sway,
+.group[data-animated="true"] .art-anim-sway {
+  animation: art-parachute-sway 2.6s ease-in-out infinite;
+}
+.animate-art-eye,
+.group:hover .art-anim-eye,
+.group:active .art-anim-eye,
+.group[data-animated="true"] .art-anim-eye {
+  animation: art-eye-look 2.8s ease-in-out infinite;
+}
+.animate-art-sneak,
+.group:hover .art-anim-sneak,
+.group:active .art-anim-sneak,
+.group[data-animated="true"] .art-anim-sneak {
+  animation: art-sneak-peek 2.6s ease-in-out infinite;
+}
+.animate-art-mimic-a,
+.group:hover .art-anim-mimic-a,
+.group:active .art-anim-mimic-a,
+.group[data-animated="true"] .art-anim-mimic-a {
+  animation: art-mimic-a 2.2s ease-in-out infinite;
+}
+.animate-art-mimic-b,
+.group:hover .art-anim-mimic-b,
+.group:active .art-anim-mimic-b,
+.group[data-animated="true"] .art-anim-mimic-b {
+  animation: art-mimic-b 2.2s ease-in-out infinite;
+}
+.animate-art-shuffle-a,
+.group:hover .art-anim-shuffle-a,
+.group:active .art-anim-shuffle-a,
+.group[data-animated="true"] .art-anim-shuffle-a {
+  animation: art-shuffle-a 1.8s ease-in-out infinite;
+}
+.animate-art-shuffle-b,
+.group:hover .art-anim-shuffle-b,
+.group:active .art-anim-shuffle-b,
+.group[data-animated="true"] .art-anim-shuffle-b {
+  animation: art-shuffle-b 1.8s ease-in-out infinite;
+}
+.animate-art-bottom,
+.group:hover .art-anim-bottom,
+.group:active .art-anim-bottom,
+.group[data-animated="true"] .art-anim-bottom {
+  animation: art-bottom-slide 2.0s ease-in-out infinite;
+}
+.animate-art-reflect-l,
+.group:hover .art-anim-reflect-l,
+.group:active .art-anim-reflect-l,
+.group[data-animated="true"] .art-anim-reflect-l {
+  animation: art-reflect-l 1.9s ease-in-out infinite;
+}
+.animate-art-reflect-r,
+.group:hover .art-anim-reflect-r,
+.group:active .art-anim-reflect-r,
+.group[data-animated="true"] .art-anim-reflect-r {
+  animation: art-reflect-r 1.9s ease-in-out infinite;
+}
+.animate-art-plus2,
+.group:hover .art-anim-plus2,
+.group:active .art-anim-plus2,
+.group[data-animated="true"] .art-anim-plus2 {
+  animation: art-plus2-beat 1.8s ease-in-out infinite;
+}
+.animate-art-veto,
+.group:hover .art-anim-veto,
+.group:active .art-anim-veto,
+.group[data-animated="true"] .art-anim-veto {
+  animation: art-veto-thump 2.0s ease-in-out infinite;
+}
+.animate-art-skull,
+.group:hover .art-anim-skull,
+.group:active .art-anim-skull,
+.group[data-animated="true"] .art-anim-skull {
+  animation: art-skull-tremble 2.2s ease-in-out infinite;
+}
+.animate-art-shred,
+.group:hover .art-anim-shred,
+.group:active .art-anim-shred,
+.group[data-animated="true"] .art-anim-shred {
+  animation: art-shred-feed 1.9s ease-in-out infinite;
+}
+.animate-art-coin,
+.group:hover .art-anim-coin,
+.group:active .art-anim-coin,
+.group[data-animated="true"] .art-anim-coin {
+  animation: art-coin-gleam 2.4s ease-in-out infinite;
+}
+.group:hover .art-anim-pulse,
+.group:active .art-anim-pulse,
+.group[data-animated="true"] .art-anim-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}

@@ -283,6 +283,7 @@ export const CardView: React.FC<CardViewProps> = ({
     <button
       type="button"
       onClick={onClick}
+      data-animated={selected ? 'true' : undefined}
       title={disabledReason || card.description}
       className={[
         'group relative shrink-0 text-left bg-gradient-to-br transition-all duration-200 select-none',
