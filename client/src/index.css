@@ -1127,3 +1127,62 @@
 .animate-defense-rip-slash {
   animation: defense-rip-slash 0.85s ease-out forwards;
 }
+
+/* Escalating Win-Streak Fire Aura & Rising Ember Sparks */
+@keyframes streak-flame-flicker {
+  0%, 100% {
+    transform: scale(1) translateY(0px);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.08) translateY(-2px);
+    opacity: 1;
+  }
+}
+
+@keyframes streak-ember-rise {
+  0% {
+    transform: translateY(4px) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px) scale(0.35);
+    opacity: 0;
+  }
+}
+
+@keyframes streak-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes target-beacon-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #38BDF8, 0 0 22px 6px rgba(56, 189, 248, 0.75);
+    transform: scale(1.04);
+  }
+  50% {
+    box-shadow: 0 0 0 6px #FFFFFF, 0 0 36px 12px rgba(251, 191, 36, 0.95);
+    transform: scale(1.12);
+  }
+}
+
+.animate-streak-flicker {
+  animation: streak-flame-flicker 1.3s ease-in-out infinite;
+}
+.animate-streak-ember {
+  animation: streak-ember-rise 1.6s ease-out infinite;
+}
+.animate-streak-ring-spin {
+  animation: streak-ring-spin 5s linear infinite;
+}
+.animate-target-beacon {
+  animation: target-beacon-pulse 0.85s ease-in-out infinite;
+}

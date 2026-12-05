@@ -61,6 +61,7 @@ export interface ServerPlayer {
   connected: boolean;
   hand: Card[];
   tycoonShieldCoins: Card[];
+  winStreak: number;
   eliminatedAt?: number;
   stats: PlayerStats;
 }
@@ -417,6 +418,7 @@ export class GameEngine {
       connected: true,
       hand: [],
       tycoonShieldCoins: [],
+      winStreak: 0,
       stats: createEmptyStats(),
     };
 
@@ -514,6 +516,7 @@ export class GameEngine {
       connected: true,
       hand: [],
       tycoonShieldCoins: [],
+      winStreak: 0,
       stats: createEmptyStats(),
     };
 
@@ -556,6 +559,7 @@ export class GameEngine {
       connected: true,
       hand: [],
       tycoonShieldCoins: [],
+      winStreak: 0,
       stats: createEmptyStats(),
     };
 
@@ -2219,9 +2223,20 @@ export class GameEngine {
       room.mvpAwards = this.computeMvpAwards(room);
 
       if (winner) {
+        for (const p of room.players) {
+          if (p.id === winner.id) {
+            p.winStreak += 1;
+          } else {
+            p.winStreak = 0;
+          }
+        }
+        const streakSuffix =
+          winner.winStreak >= 2
+            ? ` 🔥 (ชนะติดต่อกัน ${winner.winStreak} สมัย!)`
+            : ' 🔥';
         this.addLog(
           room,
-          `🏆 ชัยชนะของผู้อยู่รอด! CEO ${winner.name} ครองตลาดแต่เพียงผู้เดียว!`,
+          `🏆 ชัยชนะของผู้อยู่รอด! CEO ${winner.name} ครองตลาดแต่เพียงผู้เดียว!${streakSuffix}`,
           'success'
         );
       }
@@ -2577,6 +2592,7 @@ export class GameEngine {
       connected: p.connected,
       handCount: p.hand.length,
       hasTycoonShield: p.tycoonShieldCoins.length > 0,
+      winStreak: p.winStreak,
       eliminatedAt: p.eliminatedAt,
       stats: p.stats,
     }));

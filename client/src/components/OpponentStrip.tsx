@@ -1,9 +1,10 @@
 import React from 'react';
-import { Bot, Crown, Shield, UserX, WifiOff, Zap } from 'lucide-react';
+import { Bot, Crown, Shield, Target, UserX, WifiOff, X, Zap } from 'lucide-react';
 import { PublicPlayer } from '../../../shared/types';
 import { getAvatarById } from '../../../shared/avatars';
 import { useTheme } from '../theme';
 import { CardBack } from './CardBack';
+import { WinStreakAura, WinStreakBadge } from './WinStreakFlame';
 
 export interface SeatedOpponent {
   player: PublicPlayer;
@@ -109,19 +110,28 @@ export function getOrderedOpponentsWithSeats(
   });
 }
 
+export interface DirectTargetMode {
+  title: string;
+  subtitle: string;
+  highlightAttackerId?: string;
+  onSelectTarget: (targetId: string) => void;
+  onCancel: () => void;
+}
+
 interface OpponentStripProps {
   players: PublicPlayer[];
   myId: string;
   currentTurnPlayerId: string | null;
   direction: 1 | -1;
   amIHost: boolean;
+  targetMode?: DirectTargetMode | null;
   onEliminateDisconnected: (targetId: string) => void;
 }
 
 /**
  * Oval Poker Table Seats with unmistakable active-turn spotlight,
  * subtle slow-pulsing character-to-character turn direction arrows,
- * and dimmed inactive seats for instant readability.
+ * direct click-on-character skill targeting, and escalating Win-Streak fire auras!
  */
 export const OpponentStrip: React.FC<OpponentStripProps> = ({
   players,
@@ -129,6 +139,7 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
   currentTurnPlayerId,
   direction,
   amIHost,
+  targetMode,
   onEliminateDisconnected,
 }) => {
   const { theme } = useTheme();
@@ -291,8 +302,36 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
           ))}
         </svg>
       )}
+      {/* Floating Direct-Target Banner (Non-blocking — lets player tap characters directly!) */}
+      {targetMode && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[210px] sm:bottom-[235px] z-50 px-3 flex justify-center">
+          <div className="pointer-events-auto px-4 py-2 rounded-2xl bg-[#0A182E]/95 backdrop-blur-md border-2 border-sky-400 shadow-[0_0_32px_rgba(56,189,248,0.65)] flex items-center gap-3 animate-slide-up max-w-md">
+            <Target className="w-5 h-5 text-amber-300 animate-pulse shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-sky-100 leading-tight">
+                {targetMode.title} — จิ้มที่ตัวละครบนโต๊ะเลย!
+              </div>
+              <div className="text-[10.5px] text-sky-200/80 leading-tight">
+                {targetMode.subtitle}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={targetMode.onCancel}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold flex items-center gap-1 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+              ยกเลิก
+            </button>
+          </div>
+        </div>
+      )}
+
       {seats.map(({ player: p, left, top }) => {
         const isTurn = p.id === currentTurnPlayerId && p.alive;
+        const isTargetable = Boolean(targetMode && p.alive);
+        const isAttackerBounce =
+          isTargetable && targetMode?.highlightAttackerId === p.id;
         const av = getAvatarById(p.avatarId);
         const miniFanCount = Math.min(4, Math.max(0, p.handCount));
 
@@ -303,29 +342,59 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               left: `${left}%`,
               top: `${top}%`,
             }}
+            onClick={() => {
+              if (isTargetable && targetMode) {
+                targetMode.onSelectTarget(p.id);
+              }
+            }}
             className={[
               'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center select-none transition-all duration-300',
-              isTurn ? 'z-30 scale-110' : p.alive ? 'z-20 opacity-80' : 'z-10 opacity-65',
+              isTargetable
+                ? 'z-50 scale-110 sm:scale-115 cursor-pointer hover:scale-125 active:scale-105'
+                : targetMode
+                  ? 'z-10 opacity-30 pointer-events-none'
+                  : isTurn
+                    ? 'z-30 scale-110'
+                    : p.alive
+                      ? 'z-20 opacity-85'
+                      : 'z-10 opacity-60',
             ].join(' ')}
           >
             {/* Golden Spotlight Glow Behind Active Turn Seat */}
-            {isTurn && (
+            {isTurn && !targetMode && (
               <div className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.45)_0%,rgba(212,175,55,0.16)_50%,transparent_75%)] blur-sm" />
             )}
 
-            {/* Bouncing "⚡ ตานี้!" Pointer Badge Directly Above Active Opponent */}
-            {isTurn && (
-              <div className="mb-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[9.5px] sm:text-[10.5px] font-black shadow-[0_0_16px_rgba(251,191,36,0.9)] border border-white flex items-center gap-0.5 animate-bounce whitespace-nowrap relative z-30">
-                <Zap className="w-2.5 h-2.5 fill-current" />
-                กำลังเล่น!
+            {/* Bouncing Direct-Target Pointer Badge */}
+            {isTargetable ? (
+              <div
+                className={[
+                  'mb-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black border border-white flex items-center gap-1 animate-bounce whitespace-nowrap relative z-40 shadow-lg',
+                  isAttackerBounce
+                    ? 'bg-gradient-to-r from-sky-400 via-cyan-300 to-sky-400 text-slate-950 shadow-sky-400/80'
+                    : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950 shadow-amber-400/80',
+                ].join(' ')}
+              >
+                <Target className="w-3 h-3" />
+                {isAttackerBounce ? '↩️ ย้อนศร!' : 'กดเลือกเป้า!'}
               </div>
+            ) : (
+              isTurn && (
+                <div className="mb-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[9.5px] sm:text-[10.5px] font-black shadow-[0_0_16px_rgba(251,191,36,0.9)] border border-white flex items-center gap-0.5 animate-bounce whitespace-nowrap relative z-30">
+                  <Zap className="w-2.5 h-2.5 fill-current" />
+                  กำลังเล่น!
+                </div>
+              )
             )}
 
             {/* Seat Pod */}
             <div className="relative flex flex-col items-center">
               <div className="relative">
+                {/* Escalating Win-Streak Fire Aura! */}
+                {p.winStreak > 0 && <WinStreakAura winStreak={p.winStreak} />}
+
                 {/* Rotating / Pulsing Outer Turn Ring */}
-                {isTurn && (
+                {isTurn && !isTargetable && (
                   <span className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-amber-300 animate-ping opacity-60" />
                 )}
 
@@ -335,15 +404,25 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                     crowded
                       ? 'w-8 h-8 sm:w-11 sm:h-11 text-sm sm:text-xl'
                       : 'w-9 h-9 sm:w-14 sm:h-14 text-lg sm:text-2xl',
-                    isTurn
-                      ? 'border-white ring-4 ring-amber-400/80 animate-gold-halo'
-                      : !p.alive
-                        ? 'border-red-900 grayscale'
-                        : 'border-[#D4AF37]/65',
+                    isTargetable
+                      ? 'border-white animate-target-beacon'
+                      : isTurn
+                        ? 'border-white ring-4 ring-amber-400/80 animate-gold-halo'
+                        : !p.alive
+                          ? 'border-red-900 grayscale'
+                          : 'border-[#D4AF37]/65',
                   ].join(' ')}
                 >
                   {av.emoji}
                 </div>
+
+                {/* Escalating Win-Streak Fire Badge */}
+                {p.winStreak > 0 && (
+                  <WinStreakBadge
+                    winStreak={p.winStreak}
+                    className="absolute -bottom-1 -left-2 z-30"
+                  />
+                )}
 
                 {p.isHost && (
                   <span

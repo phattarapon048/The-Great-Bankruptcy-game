@@ -34,6 +34,7 @@ import { CEO_AVATARS, getAvatarById } from '../../../shared/avatars';
 import { useTheme } from '../theme';
 import { CardBack } from './CardBack';
 import { CardView } from './CardView';
+import { WinStreakAura, WinStreakBadge } from './WinStreakFlame';
 import { DeckCustomizerModal } from './modals/DeckCustomizerModal';
 
 interface LobbyProps {
@@ -263,16 +264,24 @@ export const Lobby: React.FC<LobbyProps> = ({
                       ].join(' ')}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-9 h-9 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-lg shrink-0 shadow-md border border-white/30`}
-                        >
-                          {av.emoji}
-                        </span>
+                        <div className="relative shrink-0">
+                          {p.winStreak > 0 && (
+                            <WinStreakAura winStreak={p.winStreak} size="sm" />
+                          )}
+                          <span
+                            className={`relative z-10 w-9 h-9 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-lg shadow-md border border-white/30`}
+                          >
+                            {av.emoji}
+                          </span>
+                        </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-bold text-sm text-slate-100 truncate">
                               {p.name}
                             </span>
+                            {p.winStreak > 0 && (
+                              <WinStreakBadge winStreak={p.winStreak} />
+                            )}
                             {p.id === gameState.myId && (
                               <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 shrink-0">
                                 คุณ

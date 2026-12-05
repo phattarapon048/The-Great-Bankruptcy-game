@@ -25,6 +25,7 @@ import {
 } from '../../../shared/coins';
 import { useTheme } from '../theme';
 import { CARD_FRONT_THEMES, CardView } from './CardView';
+import { WinStreakAura, WinStreakBadge } from './WinStreakFlame';
 
 export interface DraggingCardInfo {
   card: Card;
@@ -498,6 +499,14 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   const totalFanSlots =
     skillAndDefenseCards.length + (coinCards.length > 0 ? 1 : 0);
   const walletStackLayers = Math.min(3, Math.max(0, coinCards.length - 1));
+  const overlapClass =
+    totalFanSlots >= 10
+      ? '-ml-8 sm:-ml-11'
+      : totalFanSlots >= 7
+        ? '-ml-6 sm:-ml-8'
+        : totalFanSlots >= 5
+          ? '-ml-4 sm:-ml-5'
+          : '';
 
   return (
     <>
@@ -670,19 +679,27 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 mb-1">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <div className="flex items-center gap-1.5">
-              <span
-                className={[
-                  `w-7 h-7 rounded-full bg-gradient-to-br ${myAvatar.gradient} flex items-center justify-center text-sm border`,
-                  isMyTurn
-                    ? 'border-[#FFF0B3] animate-gold-halo'
-                    : 'border-[#D4AF37]/70',
-                ].join(' ')}
-              >
-                {myAvatar.emoji}
-              </span>
+              <div className="relative">
+                {me && me.winStreak > 0 && (
+                  <WinStreakAura winStreak={me.winStreak} size="sm" />
+                )}
+                <span
+                  className={[
+                    `relative z-10 w-7 h-7 rounded-full bg-gradient-to-br ${myAvatar.gradient} flex items-center justify-center text-sm border`,
+                    isMyTurn
+                      ? 'border-[#FFF0B3] animate-gold-halo'
+                      : 'border-[#D4AF37]/70',
+                  ].join(' ')}
+                >
+                  {myAvatar.emoji}
+                </span>
+              </div>
               <span className="text-xs font-bold text-[#F6EFE2] hidden sm:inline truncate max-w-[110px]">
                 {me?.name ?? 'คุณ'}
               </span>
+              {me && me.winStreak > 0 && (
+                <WinStreakBadge winStreak={me.winStreak} />
+              )}
             </div>
 
             <span className="text-xs font-bold text-[#E8D5A8] flex items-center gap-1">
@@ -746,7 +763,12 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               ไม่มีการ์ดเหลือในมือ — กดปุ่ม "จั่วจบเทิร์น" ด้านบน
             </div>
           ) : (
-            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1.5 overflow-x-auto overflow-y-hidden snap-x snap-proximity custom-scroll pt-10 sm:pt-12 pb-2 sm:pb-3 px-1.5 sm:px-2">
+            <div
+              className={[
+                'flex items-end sm:justify-center overflow-x-auto overflow-y-hidden snap-x snap-proximity custom-scroll pt-10 sm:pt-12 pb-2 sm:pb-3 px-2.5 sm:px-4',
+                overlapClass ? 'gap-0' : 'gap-1.5',
+              ].join(' ')}
+            >
               {skillAndDefenseCards.map((card, idx) => {
                 const isBeingDragged = dragInfo?.card.id === card.id;
                 const isSelected = !isBeingDragged && selectedCardId === card.id;
@@ -796,6 +818,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     }}
                     className={[
                       'shrink-0 transition-all duration-200 relative',
+                      idx > 0 ? overlapClass : '',
                       playability.canPlay
                         ? 'cursor-grab active:cursor-grabbing'
                         : '',
@@ -804,10 +827,10 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                         : isInterruptReady
                           ? 'z-40 scale-[1.07]'
                           : isSelected
-                            ? 'z-30 scale-105'
+                            ? 'z-40 scale-105'
                             : isDimmedByWindow
                               ? 'opacity-45 grayscale-[30%]'
-                              : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
+                              : 'hover:z-50 hover:!rotate-0 hover:!-translate-y-3',
                     ].join(' ')}
                   >
                     {/* Glowing Floating Action Badge Above Usable Interrupt / Bailout Cards */}
@@ -891,14 +914,17 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                       transform: `translateY(${liftY}px) rotate(${angle}deg)`,
                     }}
                     className={[
-                      'shrink-0 transition-all duration-200 relative ml-1',
+                      'shrink-0 transition-all duration-200 relative',
+                      skillAndDefenseCards.length > 0
+                        ? overlapClass || 'ml-1.5'
+                        : '',
                       isWalletInterrupt
                         ? 'z-40 scale-[1.06]'
                         : walletSelected
-                          ? 'z-30 scale-105'
+                          ? 'z-40 scale-105'
                           : isWalletDimmed
                             ? 'opacity-45 grayscale-[30%]'
-                            : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
+                            : 'hover:z-50 hover:!rotate-0 hover:!-translate-y-3',
                     ].join(' ')}
                   >
                     {isWalletInterrupt && (

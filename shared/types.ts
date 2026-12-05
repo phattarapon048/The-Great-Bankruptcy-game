@@ -194,6 +194,7 @@ export interface PublicPlayer {
   connected: boolean;
   handCount: number;
   hasTycoonShield: boolean;
+  winStreak: number;
   eliminatedAt?: number;
   stats: PlayerStats;
 }

@@ -19,7 +19,10 @@ import {
 } from '../../../shared/types';
 import { CARD_DEFINITIONS, TARGETED_SKILL_TYPES } from '../../../shared/cards';
 import { sound } from '../sound';
-import { OpponentStrip } from './OpponentStrip';
+import {
+  DirectTargetMode,
+  OpponentStrip,
+} from './OpponentStrip';
 import { CenterTable } from './CenterTable';
 import { TableDecorations } from './TableDecorations';
 import {
@@ -38,7 +41,6 @@ import {
   FloatingReactionsOverlay,
 } from './ChatReactionDrawer';
 import { BlackMarketModal } from './modals/BlackMarketModal';
-import { TargetSelectorModal } from './modals/TargetSelectorModal';
 import { SeeFutureModal } from './modals/SeeFutureModal';
 import { FavorGiveModal } from './modals/FavorGiveModal';
 import {
@@ -310,6 +312,41 @@ export const GameTable: React.FC<GameTableProps> = ({
     setSelectedCardId(card.id);
   };
 
+  // Direct On-Table Character Targeting (for MIRROR, STEAL, FAVOR, MIMIC)
+  let directTargetMode: DirectTargetMode | null = null;
+  if (
+    pickingMirrorCard &&
+    state.turnSubPhase === 'ACTION_WINDOW' &&
+    state.actionWindow
+  ) {
+    const mirrorId = pickingMirrorCard.id;
+    directTargetMode = {
+      title: '🪞 สะท้อนกลับ',
+      subtitle: 'เลือก CEO ที่จะโยนผลโจมตีไปใส่แทน',
+      highlightAttackerId: state.actionWindow.stack[0]?.actorId,
+      onSelectTarget: (targetId) => {
+        setPickingMirrorCard(null);
+        void onPlayCard(mirrorId, targetId);
+      },
+      onCancel: () => setPickingMirrorCard(null),
+    };
+  } else if (pendingTargetCard) {
+    const cardId = pendingTargetCard.card.id;
+    const eff = pendingTargetCard.effectiveSkill;
+    directTargetMode = {
+      title: `🎯 ${CARD_DEFINITIONS[eff].name}`,
+      subtitle:
+        eff === 'STEAL'
+          ? 'สุ่มหยิบการ์ดจากมือคนนี้มา 1 ใบ'
+          : 'ขอการ์ดจากคนนี้ 1 ใบ (เขาจะเลือกส่งให้)',
+      onSelectTarget: (targetId) => {
+        setPendingTargetCard(null);
+        void onPlayCard(cardId, targetId);
+      },
+      onCancel: () => setPendingTargetCard(null),
+    };
+  }
+
   return (
     <div
       className={[
@@ -451,13 +488,14 @@ export const GameTable: React.FC<GameTableProps> = ({
             </div>
           )}
 
-          {/* Opponents Seated Around the Oval Table Perimeter + Player-to-Player Turn Arrows */}
+          {/* Opponents Seated Around the Oval Table Perimeter + Player-to-Player Turn Arrows + Direct Targeting */}
           <OpponentStrip
             players={state.players}
             myId={state.myId}
             currentTurnPlayerId={state.currentTurnPlayerId}
             direction={state.direction}
             amIHost={Boolean(me?.isHost)}
+            targetMode={directTargetMode}
             onEliminateDisconnected={onEliminateDisconnected}
           />
 
@@ -540,7 +578,7 @@ export const GameTable: React.FC<GameTableProps> = ({
         }}
       />
 
-      {/* Sleek Top Non-Blocking Action Window Status Strip + Compact Mirror Target Picker */}
+      {/* Sleek Top Non-Blocking Action Window Status Strip */}
       {state.turnSubPhase === 'ACTION_WINDOW' && state.actionWindow && (
         <ActionWindowOverlay
           actionWindow={state.actionWindow}
@@ -548,12 +586,6 @@ export const GameTable: React.FC<GameTableProps> = ({
           myId={state.myId}
           myAlive={Boolean(me?.alive)}
           myHand={state.myHand}
-          players={state.players}
-          pickingMirrorCard={pickingMirrorCard}
-          onCancelMirrorPick={() => setPickingMirrorCard(null)}
-          onPlayMirror={(cardId, newTargetId) =>
-            onPlayCard(cardId, newTargetId)
-          }
           onPass={onPassWindow}
         />
       )}
@@ -566,26 +598,6 @@ export const GameTable: React.FC<GameTableProps> = ({
           onSendChat={onSendChat}
           onSendReaction={onSendReaction}
           onClose={() => setShowChat(false)}
-        />
-      )}
-
-      {/* Target Selector Modal (only when STEAL / FAVOR / MIMIC needs target) */}
-      {pendingTargetCard && (
-        <TargetSelectorModal
-          title={CARD_DEFINITIONS[pendingTargetCard.effectiveSkill].name}
-          subtitle={
-            pendingTargetCard.effectiveSkill === 'STEAL'
-              ? 'เลือก CEO เป้าหมายเพื่อสุ่มหยิบการ์ดจากมือเขามา 1 ใบ'
-              : 'เลือก CEO เป้าหมายเพื่อขอการ์ด 1 ใบ (เขาจะเป็นคนเลือกส่งให้คุณ)'
-          }
-          players={state.players}
-          myId={state.myId}
-          onSelect={async (targetId) => {
-            const cardId = pendingTargetCard.card.id;
-            setPendingTargetCard(null);
-            await onPlayCard(cardId, targetId);
-          }}
-          onClose={() => setPendingTargetCard(null)}
         />
       )}
 
