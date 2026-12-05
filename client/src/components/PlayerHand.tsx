@@ -893,7 +893,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                         isWalletInterrupt
                           ? 'animate-interrupt-gold'
                           : walletSelected
-                            ? 'ring-2 ring-[#FFF0B3] shadow-[0_14px_30px_rgba(212,175,55,0.55)]'
+                            ? 'ring-2 ring-[#FFF0B3] shadow-[0_14px_30px_rgba(212,175,55,0.55)] animate-card-tap-lift'
                             : 'shadow-lg shadow-[#D4AF37]/30',
                         walletJustReceivedCoin
                           ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]'
@@ -907,6 +907,14 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                         }}
                         className="w-full h-full rounded-[13px] border p-2 flex flex-col justify-between overflow-hidden relative"
                       >
+                        {walletSelected && (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[inherit]"
+                          >
+                            <div className="animate-card-sheen-sweep absolute -inset-y-6 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent skew-x-[-24deg]" />
+                          </div>
+                        )}
                         {/* 4 Themed Corner Ornaments */}
                         <span
                           style={{ borderColor: walletFront.cornerColor }}

@@ -403,11 +403,12 @@ export const GameTable: React.FC<GameTableProps> = ({
             </div>
           )}
 
-          {/* Opponents Seated Around the Oval Table Perimeter */}
+          {/* Opponents Seated Around the Oval Table Perimeter + Player-to-Player Turn Arrows */}
           <OpponentStrip
             players={state.players}
             myId={state.myId}
             currentTurnPlayerId={state.currentTurnPlayerId}
+            direction={state.direction}
             amIHost={Boolean(me?.isHost)}
             onEliminateDisconnected={onEliminateDisconnected}
           />

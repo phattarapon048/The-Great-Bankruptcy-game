@@ -289,7 +289,7 @@ export const CardView: React.FC<CardViewProps> = ({
         style.outerBorder,
         sizeClasses,
         selected
-          ? '-translate-y-4 ring-2 ring-[#F5D76E] shadow-[0_14px_30px_rgba(212,175,55,0.45)]'
+          ? '-translate-y-4 ring-2 ring-[#F5D76E] shadow-[0_14px_30px_rgba(212,175,55,0.45)] animate-card-tap-lift'
           : '',
         playableHighlight && !disabled && !selected
           ? 'hover:-translate-y-3 hover:shadow-[0_12px_26px_rgba(212,175,55,0.35)] shadow-lg ' +
@@ -310,6 +310,63 @@ export const CardView: React.FC<CardViewProps> = ({
           innerPadding,
         ].join(' ')}
       >
+        {/* Smooth Diagonal Light Sheen Sweep When Card Is Tapped/Selected */}
+        {selected && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[inherit]"
+          >
+            <div className="animate-card-sheen-sweep absolute -inset-y-6 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent skew-x-[-24deg]" />
+          </div>
+        )}
+
+        {/* Deluxe Cyberpunk 2099 Hex Grid, PCB Circuitry & Neon HUD Overlay */}
+        {themeId === 'cyberpunk_2099' && (
+          <svg
+            viewBox="0 0 130 185"
+            className="pointer-events-none absolute inset-0 w-full h-full opacity-55"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {/* Tech Corner Brackets */}
+            <path
+              d="M6 16 V6 H20 M124 16 V6 H110 M6 169 V179 H20 M124 169 V179 H110"
+              stroke="#22D3EE"
+              strokeOpacity="0.7"
+              strokeWidth="1.3"
+            />
+            {/* Glowing PCB Circuit Paths */}
+            <g stroke="#22D3EE" strokeOpacity="0.52" strokeWidth="1.1" strokeLinecap="round">
+              <path d="M5 72 H14 L20 78 V96" />
+              <circle cx="20" cy="96" r="2" fill="#22D3EE" />
+              <path d="M125 118 H115 L109 112 V94" />
+              <circle cx="109" cy="94" r="2" fill="#22D3EE" />
+            </g>
+            <g stroke="#E879F9" strokeOpacity="0.52" strokeWidth="1.1" strokeLinecap="round">
+              <path d="M125 68 H116 L110 74 V86" />
+              <circle cx="110" cy="86" r="2" fill="#E879F9" />
+              <path d="M5 130 H15 L21 124 V112" />
+              <circle cx="21" cy="112" r="2" fill="#E879F9" />
+            </g>
+            {/* Subtle Hexagonal Tech Nodes */}
+            <polygon
+              points="106,144 114,148 114,156 106,160 98,156 98,148"
+              stroke="#22D3EE"
+              strokeOpacity="0.4"
+              strokeWidth="0.9"
+            />
+            <polygon
+              points="24,148 31,152 31,159 24,163 17,159 17,152"
+              stroke="#E879F9"
+              strokeOpacity="0.4"
+              strokeWidth="0.9"
+            />
+            {/* Twin Neon Status LEDs */}
+            <circle cx="16" cy="172" r="2" fill="#22D3EE" />
+            <circle cx="23" cy="172" r="2" fill="#E879F9" />
+          </svg>
+        )}
+
         {/* Deluxe Christmas Holiday Filigree & Snowflakes Watermark */}
         {themeId === 'christmas_gala' && (
           <svg

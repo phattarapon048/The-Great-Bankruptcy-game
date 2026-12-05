@@ -2,6 +2,7 @@ import React from 'react';
 import { Bot, Crown, Shield, UserX, WifiOff, Zap } from 'lucide-react';
 import { PublicPlayer } from '../../../shared/types';
 import { getAvatarById } from '../../../shared/avatars';
+import { useTheme } from '../theme';
 import { CardBack } from './CardBack';
 
 export interface SeatedOpponent {
@@ -112,26 +113,150 @@ interface OpponentStripProps {
   players: PublicPlayer[];
   myId: string;
   currentTurnPlayerId: string | null;
+  direction: 1 | -1;
   amIHost: boolean;
   onEliminateDisconnected: (targetId: string) => void;
 }
 
 /**
  * Oval Poker Table Seats with unmistakable active-turn spotlight,
- * bouncing "ตานี้!" pointer pill, and dimmed inactive seats for instant readability.
+ * subtle slow-pulsing character-to-character turn direction arrows,
+ * and dimmed inactive seats for instant readability.
  */
 export const OpponentStrip: React.FC<OpponentStripProps> = ({
   players,
   myId,
   currentTurnPlayerId,
+  direction,
   amIHost,
   onEliminateDisconnected,
 }) => {
+  const { theme } = useTheme();
   const seats = getOrderedOpponentsWithSeats(players, myId);
   const crowded = seats.length >= 6;
 
+  // Build ordered alive player nodes (including ourselves at bottom center 50%, 95%)
+  const mePlayer = players.find((p) => p.id === myId);
+  const aliveNodes: Array<{ id: string; x: number; y: number }> = [];
+  if (mePlayer?.alive) {
+    aliveNodes.push({ id: mePlayer.id, x: 500, y: 950 });
+  }
+  for (const s of seats) {
+    if (s.player.alive) {
+      aliveNodes.push({
+        id: s.player.id,
+        x: s.left * 10,
+        y: s.top * 10,
+      });
+    }
+  }
+
+  // Exact turn-order directed edges between alive characters
+  const orderedTurnNodes =
+    direction === 1
+      ? aliveNodes
+      : aliveNodes.length > 1
+        ? [aliveNodes[0], ...aliveNodes.slice(1).reverse()]
+        : aliveNodes;
+
+  const arrowColor = direction === 1 ? theme.borderAccent : '#38BDF8';
+
+  const turnArrows =
+    orderedTurnNodes.length >= 2
+      ? orderedTurnNodes.map((from, idx) => {
+          const to = orderedTurnNodes[(idx + 1) % orderedTurnNodes.length];
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ux = dx / dist;
+          const uy = dy / dist;
+
+          // Trim ends so arrows cleanly start/end outside avatar pods
+          const startPad = Math.min(115, dist * 0.24);
+          const endPad = Math.min(125, dist * 0.26);
+          const x1 = from.x + ux * startPad;
+          const y1 = from.y + uy * startPad;
+          const x2 = to.x - ux * endPad;
+          const y2 = to.y - uy * endPad;
+
+          // Gentle outward curve around center felt (special clean left/right arcs for 1v1)
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          let cx = mx + (mx - 500) * 0.16;
+          let cy = my + (my - 500) * 0.16;
+          if (orderedTurnNodes.length === 2) {
+            const sideSign = idx === 0 ? (direction === 1 ? -1 : 1) : (direction === 1 ? 1 : -1);
+            cx = 500 + sideSign * 260;
+            cy = 535;
+          }
+
+          // Tangent at end of quadratic Bezier (from control point -> end point) for crisp arrowhead
+          const tdx = x2 - cx;
+          const tdy = y2 - cy;
+          const tLen = Math.hypot(tdx, tdy) || 1;
+          const tux = tdx / tLen;
+          const tuy = tdy / tLen;
+          const px = -tuy;
+          const py = tux;
+
+          const headLen = 22;
+          const headWing = 11;
+          const tipX = x2;
+          const tipY = y2;
+          const leftWingX = x2 - tux * headLen + px * headWing;
+          const leftWingY = y2 - tuy * headLen + py * headWing;
+          const rightWingX = x2 - tux * headLen - px * headWing;
+          const rightWingY = y2 - tuy * headLen - py * headWing;
+
+          const isActiveEdge = from.id === currentTurnPlayerId;
+
+          return {
+            key: `${from.id}_${to.id}_${direction}`,
+            pathD: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+            headPoints: `${tipX.toFixed(1)},${tipY.toFixed(1)} ${leftWingX.toFixed(1)},${leftWingY.toFixed(1)} ${rightWingX.toFixed(1)},${rightWingY.toFixed(1)}`,
+            isActiveEdge,
+            delaySec: idx * 0.75,
+          };
+        })
+      : [];
+
   return (
     <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">
+      {/* Subtle Slowly Pulsing Character-to-Character Turn Arrows */}
+      {turnArrows.length > 0 && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 w-full h-full z-10 overflow-visible"
+          fill="none"
+        >
+          {turnArrows.map((arrow) => (
+            <g
+              key={arrow.key}
+              style={{ animationDelay: `${arrow.delaySec}s` }}
+              className={
+                arrow.isActiveEdge
+                  ? 'animate-char-arrow-active'
+                  : 'animate-char-arrow-soft'
+              }
+            >
+              <path
+                d={arrow.pathD}
+                stroke={arrowColor}
+                strokeWidth={arrow.isActiveEdge ? 4.2 : 2.8}
+                strokeLinecap="round"
+                strokeDasharray={arrow.isActiveEdge ? '12 9' : '8 10'}
+                vectorEffect="non-scaling-stroke"
+              />
+              <polygon
+                points={arrow.headPoints}
+                fill={arrowColor}
+              />
+            </g>
+          ))}
+        </svg>
+      )}
       {seats.map(({ player: p, left, top }) => {
         const isTurn = p.id === currentTurnPlayerId && p.alive;
         const av = getAvatarById(p.avatarId);

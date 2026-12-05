@@ -141,6 +141,7 @@ export const CardBack: React.FC<CardBackProps> = ({
 
   const isChristmas = effectiveTheme === 'christmas_gala';
   const isSakura = effectiveTheme === 'sakura_yakuza';
+  const isCyber = effectiveTheme === 'cyberpunk_2099';
   const lineHex = isChristmas ? '#FFFFFF' : pal.borderHex;
 
   const sizeClass =
@@ -157,7 +158,9 @@ export const CardBack: React.FC<CardBackProps> = ({
           ? 'inset 0 0 0 5px #15803D, 0 12px 24px rgba(0,0,0,0.65)'
           : isSakura
             ? 'inset 0 0 0 3px rgba(245, 215, 110, 0.42), 0 12px 24px rgba(0,0,0,0.65)'
-            : undefined,
+            : isCyber
+              ? 'inset 0 0 0 2px rgba(34, 211, 238, 0.45), 0 0 18px rgba(34, 211, 238, 0.28), 0 12px 24px rgba(0,0,0,0.7)'
+              : undefined,
       }}
       className={[
         'relative select-none border-[3px] shadow-xl overflow-hidden',
@@ -202,7 +205,81 @@ export const CardBack: React.FC<CardBackProps> = ({
               />
             </pattern>
           )}
+          {isCyber && (
+            <pattern
+              id={`hex_${arcId}`}
+              width="20"
+              height="17.32"
+              patternUnits="userSpaceOnUse"
+            >
+              <polygon
+                points="10,0 20,5 20,12.32 10,17.32 0,12.32 0,5"
+                fill="none"
+                stroke="#22D3EE"
+                strokeOpacity="0.14"
+                strokeWidth="0.8"
+              />
+            </pattern>
+          )}
         </defs>
+
+        {/* Cyberpunk 2099 Bespoke Hex Mesh, 4-Corner PCB Circuitry & HUD Reticle */}
+        {isCyber && (
+          <g>
+            {/* Digital Hex Mesh Backdrop */}
+            <rect
+              x="8"
+              y="8"
+              width="124"
+              height="184"
+              rx="8"
+              fill={`url(#hex_${arcId})`}
+            />
+            {/* 4-Corner Neon PCB Circuit Traces + Chip Nodes */}
+            <g stroke="#22D3EE" strokeOpacity="0.72" strokeWidth="1.3" strokeLinecap="round">
+              <path d="M16 42 H28 L34 48 V60" />
+              <circle cx="34" cy="60" r="2.2" fill="#22D3EE" />
+              <path d="M124 158 H112 L106 152 V140" />
+              <circle cx="106" cy="140" r="2.2" fill="#22D3EE" />
+            </g>
+            <g stroke="#E879F9" strokeOpacity="0.72" strokeWidth="1.3" strokeLinecap="round">
+              <path d="M124 42 H112 L106 48 V60" />
+              <circle cx="106" cy="60" r="2.2" fill="#E879F9" />
+              <path d="M16 158 H28 L34 152 V140" />
+              <circle cx="34" cy="140" r="2.2" fill="#E879F9" />
+            </g>
+            {/* Outer Holographic HUD Reticle Around Central Dial */}
+            <circle
+              cx="70"
+              cy="100"
+              r="37"
+              stroke="#22D3EE"
+              strokeOpacity="0.45"
+              strokeWidth="1.2"
+              strokeDasharray="12 6 3 6"
+            />
+            <circle
+              cx="70"
+              cy="100"
+              r="42"
+              stroke="#E879F9"
+              strokeOpacity="0.3"
+              strokeWidth="0.9"
+              strokeDasharray="4 14"
+            />
+            {/* Side HUD Micro Bars */}
+            <g fill="#22D3EE" fillOpacity="0.65">
+              <rect x="17" y="92" width="6" height="2" rx="1" />
+              <rect x="17" y="98" width="9" height="2" rx="1" />
+              <rect x="17" y="104" width="5" height="2" rx="1" />
+            </g>
+            <g fill="#E879F9" fillOpacity="0.65">
+              <rect x="117" y="92" width="6" height="2" rx="1" />
+              <rect x="114" y="98" width="9" height="2" rx="1" />
+              <rect x="118" y="104" width="5" height="2" rx="1" />
+            </g>
+          </g>
+        )}
 
         {/* Sakura Yakuza Bespoke Japanese Seigaiha Waves, Torii Silhouette & Blooming Branches */}
         {isSakura && (

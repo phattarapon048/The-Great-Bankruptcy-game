@@ -325,16 +325,16 @@
 }
 
 .animate-card-fly-bottom {
-  animation: card-fly-bottom 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: card-fly-bottom 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .animate-card-fly-top {
-  animation: card-fly-top 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: card-fly-top 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .animate-card-fly-left {
-  animation: card-fly-left 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: card-fly-left 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .animate-card-fly-right {
-  animation: card-fly-right 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: card-fly-right 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .animate-card-slam-ring {
   animation: card-slam-ring 0.55s ease-out forwards;
@@ -765,44 +765,65 @@
 .animate-fx-holo-l { animation: fx-holo-left 1.2s ease-in-out forwards; }
 .animate-fx-holo-r { animation: fx-holo-right 1.2s ease-in-out forwards; }
 
-/* Animated Turn-Direction Flow Track Around Poker Oval */
-@keyframes turn-flow-cw {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: -72;
-  }
-}
-
-@keyframes turn-flow-ccw {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: 72;
-  }
-}
-
-@keyframes turn-arrow-pulse {
+/* Slow, Gentle Character-to-Character Turn Arrows + Smooth Card-Tap Animations */
+@keyframes char-arrow-active {
   0%, 100% {
-    opacity: 0.28;
-    transform: scale(0.94);
+    opacity: 0.25;
   }
   50% {
-    opacity: 0.78;
-    transform: scale(1.08);
+    opacity: 0.85;
   }
 }
 
-.animate-turn-flow-cw {
-  animation: turn-flow-cw 3.2s linear infinite;
+@keyframes char-arrow-soft {
+  0%, 100% {
+    opacity: 0.08;
+  }
+  50% {
+    opacity: 0.36;
+  }
 }
-.animate-turn-flow-ccw {
-  animation: turn-flow-ccw 3.2s linear infinite;
+
+@keyframes card-tap-lift {
+  0% {
+    transform: translateY(0) scale(0.96) rotate(0deg);
+  }
+  42% {
+    transform: translateY(-20px) scale(1.07) rotate(-2deg);
+  }
+  74% {
+    transform: translateY(-14px) scale(1.02) rotate(0.8deg);
+  }
+  100% {
+    transform: translateY(-16px) scale(1.03) rotate(0deg);
+  }
 }
-.animate-turn-arrow-pulse {
-  animation: turn-arrow-pulse 2.2s ease-in-out infinite;
+
+@keyframes card-sheen-sweep {
+  0% {
+    transform: translateX(-40%) skewX(-24deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(380%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.animate-char-arrow-active {
+  animation: char-arrow-active 3.8s ease-in-out infinite;
+}
+.animate-char-arrow-soft {
+  animation: char-arrow-soft 5.2s ease-in-out infinite;
+}
+.animate-card-tap-lift {
+  animation: card-tap-lift 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-card-sheen-sweep {
+  animation: card-sheen-sweep 0.9s ease-out forwards;
 }
 
 .pb-safe {
