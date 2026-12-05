@@ -1,19 +1,86 @@
-import React, { useState } from 'react';
-import { Dices, Layers, ShieldAlert } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Dices,
+  Layers,
+  ShieldAlert,
+  Skull,
+} from 'lucide-react';
 import { PendingReinsertState } from '../../../../shared/types';
+import { useTheme } from '../../theme';
+import { sound } from '../../sound';
 
 interface ReinsertModalProps {
   reinsert: PendingReinsertState;
   onReinsert: (position: number | 'RANDOM') => Promise<void>;
 }
 
+/**
+ * Interactive 3D Vertical Deck-Stack Insertion Modal:
+ * Drag or slide vertically from Bottom -> Top to physically slip the Bankruptcy card
+ * into the deck as the card stack splits open in real time, with exact slot numbers
+ * and all classic quick-preset / random options preserved.
+ */
 export const ReinsertModal: React.FC<ReinsertModalProps> = ({
   reinsert,
   onReinsert,
 }) => {
-  const maxIdx = reinsert.deckSize; // 0 = Top, maxIdx = Bottom
+  const { theme } = useTheme();
+  const maxIdx = Math.max(0, reinsert.deckSize); // 0 = Top, maxIdx = Bottom
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
+  const [dragging, setDragging] = useState(false);
+
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const lastIdxRef = useRef<number>(0);
+
+  const updateIndex = (nextRaw: number) => {
+    const clamped = Math.max(0, Math.min(maxIdx, Math.round(nextRaw)));
+    if (clamped !== lastIdxRef.current) {
+      lastIdxRef.current = clamped;
+      sound.playTick(false);
+    }
+    setSelectedIndex(clamped);
+  };
+
+  const indexFromClientY = (clientY: number) => {
+    const el = trackRef.current;
+    if (!el || maxIdx === 0) {
+      updateIndex(0);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const pad = 16;
+    const usableH = Math.max(1, rect.height - pad * 2);
+    const ratio = Math.max(
+      0,
+      Math.min(1, (clientY - (rect.top + pad)) / usableH)
+    );
+    updateIndex(ratio * maxIdx);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+    indexFromClientY(e.clientY);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    indexFromClientY(e.clientY);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    setDragging(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
 
   const submitPosition = async (pos: number | 'RANDOM') => {
     if (submitting) return;
@@ -26,45 +93,206 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
   };
 
   const quickPresets = [
-    { label: 'ใบบนสุด (ใบที่ 1)', idx: 0 },
+    { label: 'ใบบนสุด (#1)', idx: 0 },
     { label: 'ใบที่ 2', idx: Math.min(1, maxIdx) },
     { label: 'ใบที่ 3', idx: Math.min(2, maxIdx) },
-    { label: `ใต้สุด (ใบที่ ${maxIdx + 1})`, idx: maxIdx },
+    { label: `ใต้สุด (#${maxIdx + 1})`, idx: maxIdx },
   ];
 
+  // Visual 3D stack representation (up to 16 crisp card layers that physically split!)
+  const visualCardCount = Math.min(16, Math.max(4, reinsert.deckSize));
+  const ratio = maxIdx === 0 ? 0 : selectedIndex / maxIdx; // 0 = Top, 1 = Bottom
+  const cardsAbove = Math.round(ratio * visualCardCount);
+  const cardsBelow = visualCardCount - cardsAbove;
+
+  const positionHint =
+    selectedIndex === 0
+      ? '🔥 บนสุด! คนถัดไปจั่วโดนเต็มๆ'
+      : selectedIndex === maxIdx
+        ? '🛡️ ใต้สุดของกองจั่ว'
+        : selectedIndex <= 2
+          ? `⚠️ ใกล้บนสุด (อีก ${selectedIndex} ใบถึงจะโดน)`
+          : '🤫 ซ่อนเนียนๆ กลางกองจั่ว';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
-      <div className="w-full max-w-md bg-[#111827] border border-amber-500/40 rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
-        <div className="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-red-500/15 via-amber-500/10 to-slate-900 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-red-500/20 border border-red-400/40 flex items-center justify-center text-red-300">
-            <ShieldAlert className="w-5 h-5" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4">
+      <div className="w-full max-w-lg bg-[#0D1322] border-2 border-amber-400/55 rounded-3xl shadow-2xl overflow-hidden animate-slide-up flex flex-col max-h-[92dvh]">
+        {/* Header */}
+        <div className="px-5 py-3.5 border-b border-slate-800 bg-gradient-to-r from-red-600/20 via-amber-500/10 to-slate-950 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-red-500/20 border border-red-400/50 flex items-center justify-center text-red-300 shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-extrabold text-sm sm:text-base text-amber-200 leading-tight truncate">
+                แอบเสียบ "ล้มละลาย" กลับกองจั่ว
+              </h3>
+              <p className="text-[11px] text-slate-400 truncate">
+                ลากขึ้น-ลงเพื่อยัดเข้ากองไพ่ (กองตอนนี้มี {reinsert.deckSize} ใบ)
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-bold text-base text-amber-200">
-              แอบเสียบ "ล้มละลาย" กลับกองจั่ว
-            </h3>
-            <p className="text-xs text-slate-400">
-              ไม่มีใครรู้ตำแหน่งที่คุณเลือก! (กองจั่วตอนนี้มี {reinsert.deckSize} ใบ)
-            </p>
+
+          <div className="shrink-0 text-right">
+            <div className="text-[10px] font-bold text-slate-400 uppercase">
+              ตำแหน่งที่เลือก
+            </div>
+            <div className="text-lg font-black font-mono text-amber-300 leading-none">
+              #{selectedIndex + 1}
+              <span className="text-xs text-slate-400 font-bold">
+                /{maxIdx + 1}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="p-5 space-y-5">
-          {/* Quick Presets */}
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto custom-scroll">
+          {/* Interactive Vertical 3D Deck Stack + Vertical Slider */}
+          <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+              <span className="text-[11px] font-bold text-amber-200 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-amber-400" />
+                ลากขึ้น-ลงบนกองไพ่เพื่อยัดการ์ด
+              </span>
+              <span className="text-[11px] font-bold text-rose-300">
+                {positionHint}
+              </span>
+            </div>
+
+            <div className="flex items-stretch gap-3 sm:gap-4">
+              {/* Interactive Vertical Card-Stack Surface (Drag Anywhere Up/Down!) */}
+              <div
+                ref={trackRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                style={{ touchAction: 'none' }}
+                className={[
+                  'relative flex-1 min-h-[215px] rounded-2xl bg-gradient-to-b from-slate-900/90 via-[#0C1524] to-slate-950/95 border px-3 py-4 flex flex-col items-center justify-between select-none transition-colors',
+                  dragging
+                    ? 'border-amber-400 cursor-grabbing shadow-[inset_0_0_28px_rgba(251,191,36,0.14)]'
+                    : 'border-slate-700/80 cursor-grab hover:border-amber-400/60',
+                ].join(' ')}
+              >
+                {/* Top Label */}
+                <div className="w-full flex items-center justify-between text-[10px] font-bold text-rose-300/90 px-1">
+                  <span>▲ บนสุด (ใบที่ #1)</span>
+                  <span className="text-slate-500">จั่วก่อน</span>
+                </div>
+
+                {/* 3D Splitting Deck Stack */}
+                <div className="relative w-full max-w-[235px] flex flex-col items-center justify-center my-2">
+                  {/* Cards ABOVE Insertion Point */}
+                  <div className="w-[150px] sm:w-[168px] flex flex-col items-center transition-all duration-150">
+                    {Array.from({ length: cardsAbove }).map((_, i) => (
+                      <div
+                        key={`top_${i}`}
+                        style={{
+                          background: theme.feltSwatch,
+                          borderColor: `${theme.borderAccent}95`,
+                          marginTop: i === 0 ? 0 : -5,
+                        }}
+                        className="w-full h-[11px] rounded-md border shadow-[0_2px_4px_rgba(0,0,0,0.65)] transition-all duration-150"
+                      />
+                    ))}
+                  </div>
+
+                  {/* Glowing Bankruptcy Card Slipping Into the Split Gap! */}
+                  <div className="relative z-20 my-2.5 w-full flex items-center justify-center">
+                    <div
+                      className={[
+                        'w-[166px] sm:w-[186px] py-2 px-3 rounded-xl bg-gradient-to-r from-red-700 via-rose-600 to-red-700 border-2 border-amber-200 shadow-[0_0_24px_rgba(239,68,68,0.85)] flex items-center justify-between gap-2 translate-x-3 transition-transform duration-150',
+                        dragging ? 'scale-105' : '',
+                      ].join(' ')}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Skull className="w-4 h-4 text-amber-200 shrink-0" />
+                        <span className="text-xs font-black text-white truncate">
+                          ล้มละลาย
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-black font-mono px-1.5 py-0.5 rounded-md bg-black/45 text-amber-200 border border-amber-300/60 shrink-0">
+                        #{selectedIndex + 1}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Cards BELOW Insertion Point */}
+                  <div className="w-[150px] sm:w-[168px] flex flex-col items-center transition-all duration-150">
+                    {Array.from({ length: cardsBelow }).map((_, i) => (
+                      <div
+                        key={`bot_${i}`}
+                        style={{
+                          background: theme.feltSwatch,
+                          borderColor: `${theme.borderAccent}80`,
+                          marginTop: i === 0 ? 0 : -5,
+                        }}
+                        className="w-full h-[11px] rounded-md border shadow-[0_2px_4px_rgba(0,0,0,0.65)] opacity-90 transition-all duration-150"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Bottom Label */}
+                <div className="w-full flex items-center justify-between text-[10px] font-bold text-emerald-300/90 px-1">
+                  <span>▼ ใต้สุด (ใบที่ #{maxIdx + 1})</span>
+                  <span className="text-slate-500">จั่วทีหลัง</span>
+                </div>
+              </div>
+
+              {/* Right Side: Vertical Rail Indicator + Fine +/- 1 Stepper */}
+              <div className="w-12 sm:w-14 flex flex-col items-center justify-between gap-2 py-1">
+                <button
+                  type="button"
+                  disabled={selectedIndex <= 0}
+                  onClick={() => updateIndex(selectedIndex - 1)}
+                  className="w-10 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-35 border border-slate-700 text-amber-300 flex items-center justify-center active:scale-95"
+                  title="เลื่อนขึ้น 1 ใบ (ใกล้บนสุด)"
+                >
+                  <ChevronUp className="w-5 h-5" />
+                </button>
+
+                {/* Vertical Position Gauge Track */}
+                <div className="relative flex-1 w-2.5 rounded-full bg-slate-900 border border-slate-700 overflow-hidden my-1">
+                  <div
+                    style={{ height: `${Math.max(8, ratio * 100)}%` }}
+                    className="w-full bg-gradient-to-b from-rose-500 via-amber-400 to-emerald-400 transition-all duration-100"
+                  />
+                  <div
+                    style={{ top: `calc(${ratio * 100}% - 6px)` }}
+                    className="absolute left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border-2 border-red-500 shadow"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={selectedIndex >= maxIdx}
+                  onClick={() => updateIndex(selectedIndex + 1)}
+                  className="w-10 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-35 border border-slate-700 text-emerald-300 flex items-center justify-center active:scale-95"
+                  title="เลื่อนลง 1 ใบ (ใกล้ใต้สุด)"
+                >
+                  <ChevronDown className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Presets (Preserved!) */}
           <div>
-            <div className="text-xs font-semibold text-slate-400 mb-2">
+            <div className="text-[11px] font-bold text-slate-400 mb-1.5">
               เลือกตำแหน่งด่วน:
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {quickPresets.map((preset) => (
                 <button
                   key={preset.label}
                   type="button"
-                  onClick={() => setSelectedIndex(preset.idx)}
+                  onClick={() => updateIndex(preset.idx)}
                   className={[
-                    'px-3 py-2.5 rounded-xl border text-xs font-bold transition-all',
+                    'px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-all',
                     selectedIndex === preset.idx
-                      ? 'bg-red-500/20 border-red-400 text-red-200'
+                      ? 'bg-red-500/20 border-red-400 text-red-200 ring-1 ring-red-400/40'
                       : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600',
                   ].join(' ')}
                 >
@@ -74,40 +302,13 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
             </div>
           </div>
 
-          {/* Exact Slider & Number Picker */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-300 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-amber-400" />
-                วางไว้เป็นใบที่ (นับจากด้านบน):
-              </span>
-              <span className="text-base font-extrabold text-amber-300 bg-amber-500/15 border border-amber-400/30 px-3 py-0.5 rounded-lg">
-                #{selectedIndex + 1} / {maxIdx + 1}
-              </span>
-            </div>
-
-            <input
-              type="range"
-              min={0}
-              max={maxIdx}
-              value={selectedIndex}
-              onChange={(e) => setSelectedIndex(Number(e.target.value))}
-              className="w-full accent-amber-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-slate-500">
-              <span>บนสุด (#1)</span>
-              <span>กลางกอง</span>
-              <span>ใต้สุด (#{maxIdx + 1})</span>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* Action Buttons (Preserved!) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
             <button
               type="button"
               disabled={submitting}
-              onClick={() => submitPosition('RANDOM')}
-              className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center gap-2"
+              onClick={() => void submitPosition('RANDOM')}
+              className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               <Dices className="w-4 h-4 text-fuchsia-400" />
               สุ่มตำแหน่ง (Random)
@@ -115,10 +316,12 @@ export const ReinsertModal: React.FC<ReinsertModalProps> = ({
             <button
               type="button"
               disabled={submitting}
-              onClick={() => submitPosition(selectedIndex)}
-              className="py-3 px-4 rounded-xl bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-400 hover:to-amber-400 text-slate-950 font-extrabold text-sm shadow-lg"
+              onClick={() => void submitPosition(selectedIndex)}
+              className="py-3 px-4 rounded-xl bg-gradient-to-r from-red-500 via-orange-500 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-red-500/25 transition-all active:scale-95"
             >
-              {submitting ? 'กำลังเสียบ...' : `ยืนยันตำแหน่ง #${selectedIndex + 1}`}
+              {submitting
+                ? 'กำลังเสียบกลับกอง...'
+                : `💣 ยืนยันเสียบใบที่ #${selectedIndex + 1}`}
             </button>
           </div>
         </div>
