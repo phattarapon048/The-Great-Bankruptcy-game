@@ -41,11 +41,16 @@ export const CenterTable: React.FC<CenterTableProps> = ({
   const [flyAnim, setFlyAnim] = useState<{ key: number; origin: FlyOrigin } | null>(
     null
   );
+  const [drawFlyAnim, setDrawFlyAnim] = useState<{
+    key: number;
+    dest: FlyOrigin;
+  } | null>(null);
   const [deckSnapKey, setDeckSnapKey] = useState<number>(0);
 
   const prevDiscardTopIdRef = useRef<string | null>(state.discardPileTop?.id ?? null);
   const prevDiscardCountRef = useRef<number>(state.discardPileCount);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
+  const prevTurnPlayerRef = useRef<string | null>(state.currentTurnPlayerId);
 
   useEffect(() => {
     const topId = state.discardPileTop?.id ?? null;
@@ -93,9 +98,36 @@ export const CenterTable: React.FC<CenterTableProps> = ({
   useEffect(() => {
     if (state.drawDeckCount < prevDeckCountRef.current) {
       setDeckSnapKey((k) => k + 1);
+      // Who drew? The player whose turn just happened (prevTurnPlayerRef or pendingDefuse player)
+      const drawerId =
+        state.pendingDefuse?.playerId ??
+        prevTurnPlayerRef.current ??
+        state.currentTurnPlayerId;
+
+      let dest: FlyOrigin = 'top';
+      if (drawerId === state.myId) {
+        dest = 'bottom';
+      } else if (drawerId) {
+        const seats = getOrderedOpponentsWithSeats(state.players, state.myId);
+        const seat = seats.find((s) => s.player.id === drawerId);
+        if (seat) dest = seat.side;
+      }
+
+      const key = Date.now();
+      setDrawFlyAnim({ key, dest });
+      setTimeout(() => {
+        setDrawFlyAnim((cur) => (cur?.key === key ? null : cur));
+      }, 560);
     }
     prevDeckCountRef.current = state.drawDeckCount;
-  }, [state.drawDeckCount]);
+    prevTurnPlayerRef.current = state.currentTurnPlayerId;
+  }, [
+    state.drawDeckCount,
+    state.currentTurnPlayerId,
+    state.pendingDefuse?.playerId,
+    state.players,
+    state.myId,
+  ]);
 
   useEffect(() => {
     if (!state.turnExpiresAt || state.turnSubPhase === 'ACTION_WINDOW') {
@@ -285,7 +317,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
                   }
                 />
               </div>
-              <div className="hidden sm:block">
+                <div className="hidden sm:block">
                 <CardBack
                   size="md"
                   className={
@@ -295,6 +327,36 @@ export const CenterTable: React.FC<CenterTableProps> = ({
                   }
                 />
               </div>
+
+              {/* Flying Drawn Card Effect soaring from Deck to Drawer's Seat */}
+              {drawFlyAnim && (
+                <div
+                  key={`drawfly_${drawFlyAnim.key}`}
+                  className={[
+                    'pointer-events-none absolute inset-0 z-40',
+                    drawFlyAnim.dest === 'bottom'
+                      ? 'animate-draw-fly-bottom'
+                      : drawFlyAnim.dest === 'left'
+                        ? 'animate-draw-fly-left'
+                        : drawFlyAnim.dest === 'right'
+                          ? 'animate-draw-fly-right'
+                          : 'animate-draw-fly-top',
+                  ].join(' ')}
+                >
+                  <div className="sm:hidden">
+                    <CardBack
+                      size="sm"
+                      className="ring-2 ring-[#FFF0B3] shadow-[0_0_24px_rgba(251,191,36,0.7)]"
+                    />
+                  </div>
+                  <div className="hidden sm:block">
+                    <CardBack
+                      size="md"
+                      className="ring-2 ring-[#FFF0B3] shadow-[0_0_28px_rgba(251,191,36,0.7)]"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="absolute -bottom-2.5 inset-x-1 flex items-center justify-center">
                 <span

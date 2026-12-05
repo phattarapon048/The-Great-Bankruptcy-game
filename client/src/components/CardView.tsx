@@ -151,8 +151,9 @@ interface CardViewProps {
 }
 
 /**
- * Vintage 1920s Walnut Wood + Art Deco Gold Frame Card Front
- * with Vintage Cream Paper (#F6EFE2) Name & Description boxes.
+ * Clean Vintage 1920s Walnut Wood + Art Deco Gold Frame Card Front.
+ * Description text is intentionally removed from sm/md cards so the card face
+ * stays ultra-clean and iconic (full description shows in the floating tooltip on tap).
  */
 export const CardView: React.FC<CardViewProps> = ({
   card,
@@ -168,10 +169,10 @@ export const CardView: React.FC<CardViewProps> = ({
 
   const sizeClasses =
     size === 'sm'
-      ? 'w-[106px] h-[152px] p-[2.5px] rounded-xl'
+      ? 'w-[104px] h-[148px] p-[2.5px] rounded-xl'
       : size === 'lg'
         ? 'w-[244px] min-h-[346px] p-[3px] rounded-2xl'
-        : 'w-[126px] h-[182px] sm:w-[140px] sm:h-[200px] p-[2.5px] rounded-2xl';
+        : 'w-[122px] h-[172px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl';
 
   const innerPadding =
     size === 'sm'
@@ -236,10 +237,10 @@ export const CardView: React.FC<CardViewProps> = ({
               className={[
                 'font-extrabold text-[#1A110B] text-center leading-tight',
                 size === 'sm'
-                  ? 'text-[10px] line-clamp-2'
+                  ? 'text-[10.5px] line-clamp-2'
                   : size === 'lg'
                     ? 'text-[15px]'
-                    : 'text-[11px] sm:text-[12px] line-clamp-2',
+                    : 'text-[11.5px] sm:text-[12.5px] line-clamp-2',
               ].join(' ')}
             >
               {card.name}
@@ -247,44 +248,43 @@ export const CardView: React.FC<CardViewProps> = ({
           </div>
         </div>
 
-        {/* CENTER: Art Deco Vector Medallion */}
+        {/* CENTER: Big Iconic Art Deco Vector Medallion */}
         <div className="relative z-10 flex flex-col items-center justify-center my-auto py-1">
-          <div className="transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
+          <div className="transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_6px_12px_rgba(0,0,0,0.7)]">
             <CardArt
               type={card.type}
               className={
                 size === 'lg'
                   ? 'w-24 h-24'
                   : size === 'sm'
-                    ? 'w-11 h-11'
-                    : 'w-14 h-14 sm:w-16 sm:h-16'
+                    ? 'w-14 h-14'
+                    : 'w-[72px] h-[72px] sm:w-[82px] sm:h-[82px]'
               }
             />
           </div>
         </div>
 
-        {/* BOTTOM: Vintage Cream Paper Description Box (#F6EFE2) */}
-        <div className="relative z-10 bg-vintage-cream border border-[#C7A14A] rounded-md px-1.5 py-1 shadow-inner">
-          {size === 'lg' ? (
+        {/* BOTTOM: Clean Art Deco Ornamental Footer (Description only shown in lg preview) */}
+        {size === 'lg' ? (
+          <div className="relative z-10 bg-vintage-cream border border-[#C7A14A] rounded-md px-2 py-1.5 shadow-inner">
             <p className="text-[11.5px] font-medium text-[#1F140C] leading-relaxed text-center">
               {card.description}
             </p>
-          ) : disabled && disabledReason ? (
-            <div className="text-[9px] font-bold text-red-700 flex items-center justify-center gap-0.5 text-center leading-tight">
-              <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
-              <span className="truncate">ห้ามใช้ตอนนี้</span>
-            </div>
-          ) : (
-            <p
-              className={[
-                'text-[#2A1B10] font-medium text-center leading-tight',
-                size === 'sm' ? 'text-[8.5px] line-clamp-2' : 'text-[9.5px] line-clamp-2',
-              ].join(' ')}
-            >
-              {card.description}
-            </p>
-          )}
-        </div>
+          </div>
+        ) : disabled && disabledReason ? (
+          <div className="relative z-10 bg-red-950/90 border border-red-500/60 rounded-md px-1.5 py-0.5 text-[9px] font-bold text-red-200 flex items-center justify-center gap-0.5">
+            <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+            <span className="truncate">ห้ามใช้ตอนนี้</span>
+          </div>
+        ) : (
+          <div className="relative z-10 flex items-center justify-center gap-1.5 pt-1 border-t border-[#D4AF37]/30">
+            <span className="w-1.5 h-1.5 rotate-45 bg-[#D4AF37]/75 shrink-0" />
+            <span className="text-[8.5px] font-semibold tracking-wider uppercase text-[#E8D5A8]/75 truncate">
+              {card.subtitle}
+            </span>
+            <span className="w-1.5 h-1.5 rotate-45 bg-[#D4AF37]/75 shrink-0" />
+          </div>
+        )}
       </div>
     </button>
   );

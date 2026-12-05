@@ -271,3 +271,79 @@
 .animate-deck-draw-snap {
   animation: deck-draw-snap 0.32s ease-out;
 }
+
+/* Flying Drawn Card Effect: flies out of the 3D Draw Deck toward the drawer's seat! */
+@keyframes draw-fly-bottom {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(0, -18px, 0) scale(1.08) rotate(-5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 210px, 0) scale(1.12) rotate(6deg);
+  }
+}
+
+@keyframes draw-fly-top {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(25px, -170px, 0) scale(0.55) rotate(-14deg);
+  }
+}
+
+@keyframes draw-fly-left {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-210px, -45px, 0) scale(0.55) rotate(-22deg);
+  }
+}
+
+@keyframes draw-fly-right {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(220px, -45px, 0) scale(0.55) rotate(22deg);
+  }
+}
+
+@keyframes drawn-card-arrive {
+  0% {
+    transform: translateY(-28px) scale(1.1);
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.9);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    box-shadow: none;
+  }
+}
+
+.animate-draw-fly-bottom {
+  animation: draw-fly-bottom 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-draw-fly-top {
+  animation: draw-fly-top 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-draw-fly-left {
+  animation: draw-fly-left 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-draw-fly-right {
+  animation: draw-fly-right 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-drawn-card-arrive {
+  animation: drawn-card-arrive 0.65s ease-out;
+}

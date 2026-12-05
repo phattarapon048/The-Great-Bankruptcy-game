@@ -147,6 +147,21 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
   const railRef = useRef<HTMLDivElement | null>(null);
   const suppressNextClickRef = useRef(false);
+  const prevHandIdsRef = useRef<Set<string>>(new Set(state.myHand.map((c) => c.id)));
+  const [newlyDrawnIds, setNewlyDrawnIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const prev = prevHandIdsRef.current;
+    const added = state.myHand
+      .filter((c) => !prev.has(c.id))
+      .map((c) => c.id);
+    prevHandIdsRef.current = new Set(state.myHand.map((c) => c.id));
+    if (added.length > 0 && prev.size > 0) {
+      setNewlyDrawnIds(new Set(added));
+      const t = setTimeout(() => setNewlyDrawnIds(new Set()), 900);
+      return () => clearTimeout(t);
+    }
+  }, [state.myHand]);
 
   const [dragInfo, setDragInfo] = useState<DraggingCardInfo | null>(null);
 
@@ -519,6 +534,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               {sortedHand.map((card, idx) => {
                 const isBeingDragged = dragInfo?.card.id === card.id;
                 const isSelected = !isBeingDragged && selectedCardId === card.id;
+                const isJustDrawn = newlyDrawnIds.has(card.id);
                 const playability = getCardPlayability(card, state, isMyTurn);
                 const isDebtBlocked =
                   state.pendingDraws > 0 &&
@@ -571,6 +587,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                       disabled={isDebtBlocked}
                       disabledReason={playability.disabledReason}
                       playableHighlight={playability.canPlay}
+                      className={isJustDrawn ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]' : ''}
                       onClick={() => {
                         if (suppressNextClickRef.current) return;
                         onTapCard(card);
