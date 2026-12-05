@@ -7,6 +7,7 @@ import {
   Play,
   Shield,
   Sparkles,
+  Wallet,
   X,
 } from 'lucide-react';
 import { Card, ClientGameState } from '../../../shared/types';
@@ -29,6 +30,8 @@ export interface DraggingCardInfo {
   y: number;
   tiltDeg: number;
 }
+
+const WALLET_SELECTION_ID = '__COIN_WALLET__';
 
 interface PlayerHandProps {
   state: ClientGameState;
@@ -127,8 +130,8 @@ export function getCardPlayability(
 
 /**
  * Mahogany Bottom Rail Player Hand Tray:
- * - Drag card upward onto the green poker table to play! (Mouse + Touch)
- * - Or Tap 1 to pop up & Tap 2 to play!
+ * - Type C Coin Grouping: all Coin cards collapse into ONE sleek 3D Stacked Gold "กระเป๋าทุน" (Wallet Card)!
+ * - Drag skill cards upward onto the green poker table to play (Mouse + Touch), or Tap 2x.
  */
 export const PlayerHand: React.FC<PlayerHandProps> = ({
   state,
@@ -147,8 +150,11 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
   const railRef = useRef<HTMLDivElement | null>(null);
   const suppressNextClickRef = useRef(false);
-  const prevHandIdsRef = useRef<Set<string>>(new Set(state.myHand.map((c) => c.id)));
+  const prevHandIdsRef = useRef<Set<string>>(
+    new Set(state.myHand.map((c) => c.id))
+  );
   const [newlyDrawnIds, setNewlyDrawnIds] = useState<Set<string>>(new Set());
+  const [walletSelected, setWalletSelected] = useState(false);
 
   useEffect(() => {
     const prev = prevHandIdsRef.current;
@@ -162,6 +168,13 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
       return () => clearTimeout(t);
     }
   }, [state.myHand]);
+
+  // Deselect wallet if user selects any regular card
+  useEffect(() => {
+    if (selectedCardId) {
+      setWalletSelected(false);
+    }
+  }, [selectedCardId]);
 
   const [dragInfo, setDragInfo] = useState<DraggingCardInfo | null>(null);
 
@@ -177,7 +190,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     abortedForScroll: boolean;
   } | null>(null);
 
-  // Keep latest callbacks in refs for global pointer listeners
   const callbacksRef = useRef({
     onConfirmPlaySelected,
     onTapCard,
@@ -201,19 +213,16 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
       if (!sess.active) {
         if (sess.pointerType === 'touch') {
-          // If finger moves predominantly sideways -> let native horizontal scroll win!
           if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy)) {
             sess.abortedForScroll = true;
             return;
           }
-          // Pull upward toward the poker table -> start dragging!
           if (dy < -16) {
             sess.active = true;
           } else {
             return;
           }
         } else {
-          // Mouse / Pen: drag starts smoothly after 8px
           if (Math.hypot(dx, dy) > 8) {
             sess.active = true;
           } else {
@@ -224,7 +233,9 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
 
       if (sess.active) {
         if (e.cancelable) e.preventDefault();
-        const railTop = railRef.current?.getBoundingClientRect().top ?? window.innerHeight * 0.72;
+        const railTop =
+          railRef.current?.getBoundingClientRect().top ??
+          window.innerHeight * 0.72;
         const overTable = e.clientY < railTop - 12;
         const tiltDeg = Math.max(-14, Math.min(14, dx * 0.06));
         const info: DraggingCardInfo = {
@@ -252,7 +263,9 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           suppressNextClickRef.current = false;
         }, 80);
 
-        const railTop = railRef.current?.getBoundingClientRect().top ?? window.innerHeight * 0.72;
+        const railTop =
+          railRef.current?.getBoundingClientRect().top ??
+          window.innerHeight * 0.72;
         const overTable = !cancelled && e.clientY < railTop - 12;
 
         setDragInfo(null);
@@ -262,7 +275,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           if (sess.canPlay) {
             callbacksRef.current.onConfirmPlaySelected(sess.card);
           } else {
-            // Select card so user sees the clear explanation tooltip
             callbacksRef.current.onTapCard(sess.card);
           }
         }
@@ -272,7 +284,9 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     const onUp = (e: PointerEvent) => finishDrag(e, false);
     const onCancel = (e: PointerEvent) => finishDrag(e, true);
 
-    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointermove', handlePointerMove, {
+      passive: false,
+    });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
     return () => {
@@ -282,31 +296,61 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     };
   }, []);
 
-  const totalCoins = useMemo(
-    () => state.myHand.reduce((acc, c) => acc + getCoinValue(c), 0),
-    [state.myHand]
+  // Split hand into Action/Defense cards vs Grouped Coins (Type C Wallet Card!)
+  const { skillAndDefenseCards, coinCards, totalCoins, coinBreakdown } =
+    useMemo(() => {
+      const coins: Card[] = [];
+      const others: Card[] = [];
+      for (const c of state.myHand) {
+        if (isCoinCard(c.type)) coins.push(c);
+        else others.push(c);
+      }
+
+      coins.sort((a, b) => getCoinValue(b) - getCoinValue(a));
+
+      const tierOrder: Record<string, number> = {
+        DEFENSE: 0,
+        TIER_1: 1,
+        TIER_2: 2,
+        TIER_3: 3,
+        CRISIS: 5,
+      };
+      others.sort((a, b) => {
+        const diff = (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9);
+        if (diff !== 0) return diff;
+        return a.name.localeCompare(b.name, 'th');
+      });
+
+      const total = coins.reduce((acc, c) => acc + getCoinValue(c), 0);
+      const counts = {
+        c3: coins.filter((c) => c.coinValue === 3).length,
+        c2: coins.filter((c) => c.coinValue === 2).length,
+        c1: coins.filter((c) => c.coinValue === 1).length,
+      };
+
+      return {
+        skillAndDefenseCards: others,
+        coinCards: coins,
+        totalCoins: total,
+        coinBreakdown: counts,
+      };
+    }, [state.myHand]);
+
+  // Close wallet selection if no coins remain
+  useEffect(() => {
+    if (coinCards.length === 0 && walletSelected) {
+      setWalletSelected(false);
+    }
+  }, [coinCards.length, walletSelected]);
+
+  const walletJustReceivedCoin = useMemo(
+    () => coinCards.some((c) => newlyDrawnIds.has(c.id)),
+    [coinCards, newlyDrawnIds]
   );
 
-  const sortedHand = useMemo(() => {
-    const tierOrder: Record<string, number> = {
-      DEFENSE: 0,
-      TIER_1: 1,
-      TIER_2: 2,
-      TIER_3: 3,
-      COIN: 4,
-      CRISIS: 5,
-    };
-    return [...state.myHand].sort((a, b) => {
-      const diff = (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9);
-      if (diff !== 0) return diff;
-      if (a.coinValue && b.coinValue) return b.coinValue - a.coinValue;
-      return a.name.localeCompare(b.name, 'th');
-    });
-  }, [state.myHand]);
-
   const selectedCard = useMemo(
-    () => state.myHand.find((c) => c.id === selectedCardId) ?? null,
-    [state.myHand, selectedCardId]
+    () => skillAndDefenseCards.find((c) => c.id === selectedCardId) ?? null,
+    [skillAndDefenseCards, selectedCardId]
   );
   const selectedPlayability = selectedCard
     ? getCardPlayability(selectedCard, state, isMyTurn)
@@ -317,7 +361,6 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     card: Card,
     playability: { canPlay: boolean; disabledReason?: string }
   ) => {
-    // Only primary mouse button or touch
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     dragSessionRef.current = {
       pointerId: e.pointerId,
@@ -331,6 +374,21 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
       abortedForScroll: false,
     };
   };
+
+  const handleTapWallet = () => {
+    if (walletSelected) {
+      setWalletSelected(false);
+      onOpenBlackMarket();
+      return;
+    }
+    onClearSelection();
+    setWalletSelected(true);
+  };
+
+  // Total visual fan slots = skill/defense cards + (1 wallet slot if player holds coins)
+  const totalFanSlots =
+    skillAndDefenseCards.length + (coinCards.length > 0 ? 1 : 0);
+  const walletStackLayers = Math.min(3, Math.max(0, coinCards.length - 1));
 
   return (
     <>
@@ -370,18 +428,22 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
             : 'border-[#D4AF37]/70 shadow-[0_-14px_34px_rgba(0,0,0,0.75)]',
         ].join(' ')}
       >
-        {/* Glowing "⚡ ถึงตาคุณแล้ว!" Pill on Top Edge of Your Hand Rail */}
-        {isMyTurn && state.turnSubPhase === 'ACTION' && !selectedCard && !dragInfo && (
-          <div className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40">
-            <span className="px-3.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[11px] font-black border border-white shadow-[0_0_18px_rgba(251,191,36,0.9)] whitespace-nowrap">
-              ⚡ ถึงตาคุณแล้ว! ลากการ์ดขึ้นโต๊ะ หรือแตะ 2 ครั้งเพื่อลง
-            </span>
-          </div>
-        )}
+        {/* Glowing "⚡ ถึงตาคุณแล้ว!" Pill */}
+        {isMyTurn &&
+          state.turnSubPhase === 'ACTION' &&
+          !selectedCard &&
+          !walletSelected &&
+          !dragInfo && (
+            <div className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40">
+              <span className="px-3.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[11px] font-black border border-white shadow-[0_0_18px_rgba(251,191,36,0.9)] whitespace-nowrap">
+                ⚡ ถึงตาคุณแล้ว! ลากการ์ดขึ้นโต๊ะ หรือแตะ 2 ครั้งเพื่อลง
+              </span>
+            </div>
+          )}
 
         <div className="pointer-events-none absolute inset-x-0 top-[2px] h-[1px] bg-[#FFF0B3]/35" />
 
-        {/* Non-blocking Floating Card Detail Strip when a card is popped up */}
+        {/* Non-blocking Floating Detail Strip: Regular Skill/Defense Card */}
         {selectedCard && selectedPlayability && !dragInfo && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-[calc(100%-20px)] max-w-xl z-40 animate-slide-up">
             <div className="bg-[#1A0D07]/95 backdrop-blur-md border-2 border-[#D4AF37] rounded-2xl px-3.5 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.8)] flex items-center justify-between gap-3">
@@ -405,12 +467,13 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     💡 {selectedPlayability.extraHint}
                   </p>
                 )}
-                {!selectedPlayability.canPlay && selectedPlayability.disabledReason && (
-                  <p className="text-[10.5px] text-rose-300 font-semibold mt-0.5 flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3 shrink-0" />
-                    <span>{selectedPlayability.disabledReason}</span>
-                  </p>
-                )}
+                {!selectedPlayability.canPlay &&
+                  selectedPlayability.disabledReason && (
+                    <p className="text-[10.5px] text-rose-300 font-semibold mt-0.5 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      <span>{selectedPlayability.disabledReason}</span>
+                    </p>
+                  )}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
@@ -424,24 +487,65 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     ลงเลย
                   </button>
                 )}
-                {isCoinCard(selectedCard.type) && me?.alive && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClearSelection();
-                      onOpenBlackMarket();
-                    }}
-                    className="px-2.5 py-2 rounded-xl bg-[#4B141D] hover:bg-[#611B26] border border-[#D4AF37]/70 text-[#FFF0B3] font-bold text-xs flex items-center gap-1"
-                  >
-                    <Briefcase className="w-3.5 h-3.5 text-[#F5D76E]" />
-                    ตลาดมืด
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={onClearSelection}
                   className="p-1.5 rounded-lg bg-[#2C150B] hover:bg-[#3F1F10] text-[#E8D5A8]"
                   title="ยกเลิกการเลือก"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Non-blocking Floating Detail Strip: Type C Coin Wallet Card */}
+        {walletSelected && coinCards.length > 0 && !dragInfo && (
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-[calc(100%-20px)] max-w-xl z-40 animate-slide-up">
+            <div className="bg-[#1A0D07]/95 backdrop-blur-md border-2 border-[#F5D76E] rounded-2xl px-3.5 py-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.85)] flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-xs sm:text-sm text-[#FFF0B3] flex items-center gap-1.5">
+                    <Wallet className="w-4 h-4 text-[#F5D76E]" />
+                    กระเป๋าทุนรวม {totalCoins} ฿ ({coinCards.length} ใบ)
+                  </span>
+                  <span className="text-[10px] font-bold text-[#E8D5A8]/80">
+                    แตะซ้ำเพื่อเปิดตลาดมืด
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  {coinCards.map((c) => (
+                    <span
+                      key={c.id}
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black text-[#1A110B] border border-[#FFF0B3] shadow"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 35% 30%, #FFF0B3 0%, #D4AF37 60%, #8C5D0E 100%)',
+                      }}
+                    >
+                      {c.coinValue}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWalletSelected(false);
+                    onOpenBlackMarket();
+                  }}
+                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] hover:brightness-110 text-[#1A110B] font-extrabold text-xs flex items-center gap-1 shadow-md"
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  เปิดตลาดมืด
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWalletSelected(false)}
+                  className="p-1.5 rounded-lg bg-[#2C150B] hover:bg-[#3F1F10] text-[#E8D5A8]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -519,19 +623,19 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
           </div>
         </div>
 
-        {/* Curved Fan / Scrollable Hand Tray (Drag-to-Play + Double-Tap, zero stray vertical scrollbar) */}
+        {/* Curved Fan Hand Tray: Skill/Defense Cards + Type C Single Coin Wallet Card */}
         <div className="max-w-6xl mx-auto">
           {!me?.alive ? (
             <div className="py-5 text-center text-sm text-red-200 font-bold bg-[#1D0808]/80 border border-red-800/70 rounded-2xl">
               💀 บริษัทของคุณถูกประทับตราล้มละลายแล้ว — นั่งจิบวิสกี้ชมการหักหลังของ CEO ที่เหลือ!
             </div>
-          ) : sortedHand.length === 0 ? (
+          ) : totalFanSlots === 0 ? (
             <div className="py-5 text-center text-xs text-[#E8D5A8]/60 bg-[#1B0D07]/70 border border-[#D4AF37]/25 rounded-2xl">
               ไม่มีการ์ดเหลือในมือ — กดปุ่ม "จั่วจบเทิร์น" ด้านบน
             </div>
           ) : (
-            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1 overflow-x-auto overflow-y-hidden custom-scroll pt-9 pb-3 px-2">
-              {sortedHand.map((card, idx) => {
+            <div className="flex items-end sm:justify-center gap-1.5 sm:gap-1.5 overflow-x-auto overflow-y-hidden custom-scroll pt-9 pb-3 px-2">
+              {skillAndDefenseCards.map((card, idx) => {
                 const isBeingDragged = dragInfo?.card.id === card.id;
                 const isSelected = !isBeingDragged && selectedCardId === card.id;
                 const isJustDrawn = newlyDrawnIds.has(card.id);
@@ -544,10 +648,10 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                     card.type === 'REVERSE' ||
                     card.type === 'BOTTOM_DRAW');
 
-                const mid = (sortedHand.length - 1) / 2;
+                const mid = (totalFanSlots - 1) / 2;
                 const offset = idx - mid;
                 const angle =
-                  isSelected || sortedHand.length <= 1
+                  isSelected || totalFanSlots <= 1
                     ? 0
                     : Math.max(-7, Math.min(7, offset * 1.8));
                 const liftY = isSelected
@@ -557,14 +661,18 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                 return (
                   <div
                     key={card.id}
-                    onPointerDown={(e) => handleCardPointerDown(e, card, playability)}
+                    onPointerDown={(e) =>
+                      handleCardPointerDown(e, card, playability)
+                    }
                     style={{
                       transform: `translateY(${liftY}px) rotate(${angle}deg)`,
                       touchAction: 'pan-x',
                     }}
                     className={[
                       'shrink-0 transition-all duration-200 relative',
-                      playability.canPlay ? 'cursor-grab active:cursor-grabbing' : '',
+                      playability.canPlay
+                        ? 'cursor-grab active:cursor-grabbing'
+                        : '',
                       isBeingDragged
                         ? 'opacity-25 scale-95'
                         : isSelected
@@ -587,7 +695,11 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                       disabled={isDebtBlocked}
                       disabledReason={playability.disabledReason}
                       playableHighlight={playability.canPlay}
-                      className={isJustDrawn ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]' : ''}
+                      className={
+                        isJustDrawn
+                          ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]'
+                          : ''
+                      }
                       onClick={() => {
                         if (suppressNextClickRef.current) return;
                         onTapCard(card);
@@ -596,6 +708,130 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                   </div>
                 );
               })}
+
+              {/* TYPE C: Single 3D Stacked Gold "กระเป๋าทุน" (Capital Wallet Card) */}
+              {coinCards.length > 0 && (() => {
+                const idx = skillAndDefenseCards.length;
+                const mid = (totalFanSlots - 1) / 2;
+                const offset = idx - mid;
+                const angle =
+                  walletSelected || totalFanSlots <= 1
+                    ? 0
+                    : Math.max(-7, Math.min(7, offset * 1.8));
+                const liftY = walletSelected
+                  ? -22
+                  : Math.min(8, Math.abs(offset) * 1.4);
+
+                return (
+                  <div
+                    key={WALLET_SELECTION_ID}
+                    style={{
+                      transform: `translateY(${liftY}px) rotate(${angle}deg)`,
+                    }}
+                    className={[
+                      'shrink-0 transition-all duration-200 relative ml-1',
+                      walletSelected
+                        ? 'z-30 scale-105'
+                        : 'hover:z-20 hover:!rotate-0 hover:!-translate-y-2',
+                    ].join(' ')}
+                  >
+                    {walletSelected && (
+                      <div className="pointer-events-none absolute -top-6 inset-x-0 flex justify-center z-40">
+                        <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] text-[9.5px] font-black shadow-lg border border-[#FFF0B3] whitespace-nowrap">
+                          แตะซ้ำเปิดตลาดมืด!
+                        </span>
+                      </div>
+                    )}
+
+                    {/* 3D Stacked Thickness Behind Wallet Card */}
+                    {Array.from({ length: walletStackLayers }).map((_, lIdx) => {
+                      const shift = (walletStackLayers - lIdx) * 3;
+                      return (
+                        <div
+                          key={lIdx}
+                          style={{
+                            transform: `translate(${shift}px, ${shift}px)`,
+                          }}
+                          className="pointer-events-none absolute inset-0 rounded-2xl bg-[#3D230B] border border-[#D4AF37]/75 shadow-md"
+                        />
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={handleTapWallet}
+                      title="กระเป๋าทุนรวม — แตะดูเหรียญ แตะซ้ำเปิดตลาดมืด"
+                      className={[
+                        'group relative w-[122px] h-[172px] sm:w-[136px] sm:h-[192px] p-[2.5px] rounded-2xl bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] transition-all select-none text-left',
+                        walletSelected
+                          ? 'ring-2 ring-[#FFF0B3] shadow-[0_14px_30px_rgba(212,175,55,0.55)]'
+                          : 'shadow-lg shadow-[#D4AF37]/30',
+                        walletJustReceivedCoin
+                          ? 'animate-drawn-card-arrive ring-2 ring-[#FFF0B3]'
+                          : '',
+                      ].join(' ')}
+                    >
+                      <div className="w-full h-full rounded-[13px] bg-walnut-wood border border-[#F5D76E]/80 p-2 flex flex-col justify-between overflow-hidden relative">
+                        {/* 4 Gold Art Deco Corners */}
+                        <span className="pointer-events-none absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-[#F5D76E]" />
+                        <span className="pointer-events-none absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-[#F5D76E]" />
+                        <span className="pointer-events-none absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-[#F5D76E]" />
+                        <span className="pointer-events-none absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-[#F5D76E]" />
+
+                        {/* Top Bar + Cream Title Box */}
+                        <div className="relative z-10 space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[8.5px] font-black px-1.5 py-0.5 rounded-sm bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] text-[#1A110B] uppercase">
+                              กระเป๋าทุน
+                            </span>
+                            <span className="text-[9.5px] font-extrabold text-[#FFF0B3] bg-[#3B1E08] border border-[#D4AF37]/70 px-1.5 py-0.5 rounded-sm leading-none">
+                              {coinCards.length} ใบ
+                            </span>
+                          </div>
+
+                          <div className="bg-vintage-cream border border-[#C7A14A] rounded-md px-1.5 py-1 shadow-inner text-center">
+                            <div className="text-[14px] sm:text-[15px] font-black text-[#1A110B] leading-tight">
+                              รวม ฿{totalCoins}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Center Visual: Compact Gold Chips Breakdown */}
+                        <div className="relative z-10 my-auto flex flex-col items-center gap-1.5 py-1">
+                          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FFF0B3] via-[#D4AF37] to-[#8C5D0E] border-2 border-[#FFF0B3] flex items-center justify-center text-[#1A110B] shadow-md group-hover:scale-105 transition-transform">
+                            <Wallet className="w-5 h-5" />
+                          </div>
+
+                          {/* Denomination pills (฿3, ฿2, ฿1) */}
+                          <div className="flex items-center justify-center gap-1 flex-wrap">
+                            {coinBreakdown.c3 > 0 && (
+                              <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-[#2B1607] border border-[#F5D76E]/75 text-[#FFF0B3]">
+                                3฿×{coinBreakdown.c3}
+                              </span>
+                            )}
+                            {coinBreakdown.c2 > 0 && (
+                              <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-[#2B1607] border border-[#D4AF37]/75 text-[#F5D76E]">
+                                2฿×{coinBreakdown.c2}
+                              </span>
+                            )}
+                            {coinBreakdown.c1 > 0 && (
+                              <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-[#2B1607] border border-[#A87914]/75 text-[#E8D5A8]">
+                                1฿×{coinBreakdown.c1}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Bottom Ornamental Footer */}
+                        <div className="relative z-10 flex items-center justify-center gap-1 pt-1 border-t border-[#D4AF37]/35 text-[8.5px] font-bold text-[#F5D76E]">
+                          <Briefcase className="w-2.5 h-2.5" />
+                          <span>แตะเปิดตลาดมืด</span>
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
