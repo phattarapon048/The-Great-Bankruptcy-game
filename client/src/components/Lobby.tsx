@@ -13,7 +13,6 @@ import {
   Palette,
   Play,
   Shield,
-  Skull,
   SlidersHorizontal,
   Sparkles,
   TrendingDown,
@@ -23,13 +22,17 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { ClientGameState, GameMode, RoomSettings } from '../../../shared/types';
+import { Card, ClientGameState, GameMode, RoomSettings } from '../../../shared/types';
 import {
   AUTO_DECK_STYLES,
+  CARD_DEFINITIONS,
   resolveEffectiveDeckCounts,
   validateDeckCounts,
 } from '../../../shared/cards';
 import { CEO_AVATARS, getAvatarById } from '../../../shared/avatars';
+import { useTheme } from '../theme';
+import { CardBack } from './CardBack';
+import { CardView } from './CardView';
 import { DeckCustomizerModal } from './modals/DeckCustomizerModal';
 
 interface LobbyProps {
@@ -49,6 +52,16 @@ interface LobbyProps {
   onOpenThemePicker: () => void;
 }
 
+const SHOWCASE_BANKRUPTCY: Card = {
+  id: 'showcase_bankruptcy',
+  ...CARD_DEFINITIONS.BANKRUPTCY,
+};
+
+const SHOWCASE_STOP: Card = {
+  id: 'showcase_stop',
+  ...CARD_DEFINITIONS.STOP,
+};
+
 export const Lobby: React.FC<LobbyProps> = ({
   gameState,
   connected,
@@ -65,6 +78,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   onOpenAudioSettings,
   onOpenThemePicker,
 }) => {
+  const { theme } = useTheme();
   const [name, setName] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState<string>(CEO_AVATARS[0].id);
   const [roomCodeInput, setRoomCodeInput] = useState('');
@@ -80,7 +94,9 @@ export const Lobby: React.FC<LobbyProps> = ({
     setTimeout(() => setCopied(false), 1800);
   };
 
-  // Waiting Room View (Inside Lobby)
+  // =========================================================================
+  // 1. VIP BOARDROOM WAITING ROOM (Inside Lobby)
+  // =========================================================================
   if (gameState && gameState.phase === 'LOBBY') {
     const me = gameState.players.find((p) => p.id === gameState.myId);
     const isHost = Boolean(me?.isHost);
@@ -104,65 +120,87 @@ export const Lobby: React.FC<LobbyProps> = ({
     const autoStyleInfo = AUTO_DECK_STYLES.find((s) => s.id === autoStyle);
 
     return (
-      <div className="min-h-screen bg-wallstreet-grid flex flex-col items-center justify-center p-3 sm:p-4">
-        <div className="w-full max-w-2xl bg-[#101726]/95 border border-amber-500/30 rounded-3xl shadow-2xl overflow-hidden">
-          {/* Top Bar */}
-          <div className="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-amber-500/15 via-slate-900 to-slate-900 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] uppercase tracking-widest text-amber-400 font-bold">
-                ห้องประชุมผู้บริหาร (Lobby V2.0)
+      <div className="min-h-[100dvh] bg-poker-felt relative overflow-x-hidden flex flex-col">
+        {/* Atmospheric Dark Luxury Vignette & Overhead Chandelier Glow */}
+        <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(245,215,110,0.14),transparent_65%),radial-gradient(circle_at_50%_50%,rgba(6,8,15,0.42),rgba(4,6,12,0.88))]" />
+
+        <div className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col gap-4 justify-center">
+          {/* Top Room Command Header */}
+          <div
+            style={{ borderColor: `${theme.borderAccent}80` }}
+            className="bg-[#0B0F1A]/90 backdrop-blur-xl border-2 rounded-3xl px-4 sm:px-6 py-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.65)] flex items-center justify-between gap-3 flex-wrap"
+          >
+            <div className="flex items-center gap-3.5">
+              <div
+                style={{ borderColor: `${theme.borderAccent}90` }}
+                className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500/25 via-amber-900/30 to-slate-950 border flex items-center justify-center text-amber-300 shadow-inner shrink-0"
+              >
+                <Crown className="w-5 h-5" />
               </div>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-2xl font-extrabold tracking-[0.2em] text-white">
-                  {gameState.roomCode}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-xs font-semibold flex items-center gap-1"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" /> คัดลอกแล้ว
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" /> คัดลอกรหัส
-                    </>
-                  )}
-                </button>
+
+              <div>
+                <div className="text-[10.5px] uppercase tracking-[0.2em] text-amber-300/85 font-bold">
+                  VIP BOARDROOM • ห้องประชุมผู้บริหาร
+                </div>
+                <div className="flex items-center gap-2.5 mt-0.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-black tracking-[0.22em] text-white drop-shadow">
+                    {gameState.roomCode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyCode}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1 transition-all active:scale-95"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        คัดลอกแล้ว
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        คัดลอกรหัส
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={onOpenThemePicker}
-                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700"
-                title="เปลี่ยนธีมโต๊ะ"
+                style={{ borderColor: `${theme.borderAccent}70` }}
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                title="เปลี่ยนธีมโต๊ะ & การ์ด"
               >
-                <Palette className="w-4 h-4" />
+                <Palette className="w-3.5 h-3.5" />
+                <span>{theme.emoji}</span>
+                <span className="hidden sm:inline">ธีม</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenAudioSettings}
-                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700"
-                title="ตั้งค่าเสียง & เลือกเพลง"
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                title="ตั้งค่าระดับเสียง & เพลง"
               >
-                <Music className="w-4 h-4" />
+                <Music className="w-3.5 h-3.5 text-amber-300" />
+                <span className="hidden sm:inline">เสียง</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenRulebook}
-                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700"
-                title="คู่มือการ์ด"
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                title="คู่มือการ์ด & กติกา"
               >
-                <BookOpen className="w-4 h-4" />
+                <BookOpen className="w-3.5 h-3.5 text-amber-300" />
+                <span className="hidden sm:inline">คู่มือ</span>
               </button>
               <button
                 type="button"
-                onClick={onLeaveRoom}
-                className="p-2.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700"
+                onClick={() => void onLeaveRoom()}
+                className="p-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 transition-all"
                 title="ออกจากห้อง"
               >
                 <LogOut className="w-4 h-4" />
@@ -170,330 +208,90 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           </div>
 
-          <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto custom-scroll">
-            {/* Game Mode Toggle */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300">
-                  โหมดความเดือดของตลาด
-                </span>
-                {!isHost && (
-                  <span className="text-[11px] text-slate-500">(รอ Host ตั้งค่า)</span>
+          {/* 2-Column Boardroom Workspace */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* LEFT COLUMN: Players & Avatar */}
+            <div className="lg:col-span-6 bg-[#0B0F1A]/88 backdrop-blur-xl border border-white/12 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300">
+                    <Users className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-extrabold text-white leading-tight">
+                      รายชื่อ CEO บนโต๊ะ ({gameState.players.length}/10)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      ล้มละลายในกอง:{' '}
+                      <strong className="text-rose-300">{bankruptcyCount} ใบ</strong> •
+                      การ์ดรวม{' '}
+                      <strong className="text-amber-300">
+                        {deckStats.totalCards} ใบ
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                {isHost && gameState.players.length < 10 && (
+                  <button
+                    type="button"
+                    onClick={() => void onAddBot()}
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-600/35 to-fuchsia-600/30 hover:brightness-125 border border-violet-400/60 text-violet-100 text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-all active:scale-95"
+                  >
+                    <Bot className="w-3.5 h-3.5" />
+                    + เพิ่มบอท AI
+                  </button>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={!isHost}
-                  onClick={() => void onSetMode('NORMAL')}
-                  className={[
-                    'p-3 rounded-2xl border text-left transition-all',
-                    gameState.mode === 'NORMAL'
-                      ? 'bg-emerald-500/15 border-emerald-400 ring-1 ring-emerald-400/40'
-                      : 'bg-slate-900/70 border-slate-800 opacity-70',
-                    isHost ? 'cursor-pointer hover:border-slate-600' : 'cursor-default',
-                  ].join(' ')}
-                >
-                  <div className="flex items-center gap-1.5 font-bold text-sm text-emerald-300">
-                    <Shield className="w-4 h-4" />
-                    โหมดปกติ
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-1">
-                    ล้มละลาย N - 1 ใบ ({Math.max(1, readyCount - 1)} ใบ)
-                  </div>
-                </button>
 
-                <button
-                  type="button"
-                  disabled={!isHost}
-                  onClick={() => void onSetMode('HARDCORE')}
-                  className={[
-                    'p-3 rounded-2xl border text-left transition-all',
-                    gameState.mode === 'HARDCORE'
-                      ? 'bg-red-500/15 border-red-400 ring-1 ring-red-400/40'
-                      : 'bg-slate-900/70 border-slate-800 opacity-70',
-                    isHost ? 'cursor-pointer hover:border-slate-600' : 'cursor-default',
-                  ].join(' ')}
-                >
-                  <div className="flex items-center gap-1.5 font-bold text-sm text-red-300">
-                    <Flame className="w-4 h-4" />
-                    โหมดฮาร์ดคอร์
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-1">
-                    จัดเต็มล้มละลายครบทั้ง 9 ใบ!
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Custom Room Settings (Timers) */}
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
-              <div className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-                ตั้งค่าเวลาในห้อง
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
-                    <Zap className="w-3 h-3 text-amber-300" />
-                    เวลา Action Window (ขัดขวาง)
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {([3, 5, 8] as const).map((sec) => (
-                      <button
-                        key={sec}
-                        type="button"
-                        disabled={!isHost}
-                        onClick={() => void onSetSettings({ actionWindowSec: sec })}
-                        className={[
-                          'py-1.5 rounded-xl text-xs font-bold border transition-all',
-                          gameState.settings.actionWindowSec === sec
-                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                            : 'bg-slate-950/60 border-slate-800 text-slate-400',
-                          isHost ? 'hover:border-slate-600' : 'cursor-default',
-                        ].join(' ')}
-                      >
-                        {sec} วิ
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-sky-300" />
-                    จับเวลาเทิร์น (กันคน AFK)
-                  </div>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {([0, 30, 45, 60] as const).map((sec) => (
-                      <button
-                        key={sec}
-                        type="button"
-                        disabled={!isHost}
-                        onClick={() => void onSetSettings({ turnTimeoutSec: sec })}
-                        className={[
-                          'py-1.5 rounded-xl text-xs font-bold border transition-all',
-                          gameState.settings.turnTimeoutSec === sec
-                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                            : 'bg-slate-950/60 border-slate-800 text-slate-400',
-                          isHost ? 'hover:border-slate-600' : 'cursor-default',
-                        ].join(' ')}
-                      >
-                        {sec === 0 ? 'ปิด' : `${sec} วิ`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Deck Customizer & Auto-Scale by Player Count Card */}
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/35 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
-                  <Layers className="w-4 h-4 text-amber-400" />
-                  ตั้งค่ากองการ์ด
-                  <span className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200">
-                    {deckMode === 'STANDARD'
-                      ? '📦 มาตรฐาน 124 ใบ'
-                      : deckMode === 'AUTO'
-                        ? `⚡ อัตโนมัติ: ${autoStyleInfo?.emoji ?? ''} ${autoStyleInfo?.name ?? 'สมดุล'} (${deckStats.totalCards} ใบ)`
-                        : `🛠️ ปรับเอง (${deckStats.totalCards} ใบ)`}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDeckCustomizer(true)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 text-xs font-extrabold flex items-center gap-1.5 transition-all"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {isHost ? 'ปรับจำนวนการ์ด / โหมดอัตโนมัติ' : 'ดูรายการการ์ดในกอง'}
-                </button>
-              </div>
-
-              {/* Quick 1-Click Mode Switcher for Host */}
-              {isHost && (
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void onSetSettings({ deckMode: 'STANDARD' })}
-                    className={[
-                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
-                      deckMode === 'STANDARD'
-                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600',
-                    ].join(' ')}
-                  >
-                    📦 124 ใบเดิม
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onSetSettings({
-                        deckMode: 'AUTO',
-                        autoDeckStyle: autoStyle,
-                      })
-                    }
-                    className={[
-                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
-                      deckMode === 'AUTO'
-                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600',
-                    ].join(' ')}
-                  >
-                    ⚡ อัตโนมัติ ({effectivePlayers} คน)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowDeckCustomizer(true)}
-                    className={[
-                      'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
-                      deckMode === 'CUSTOM'
-                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600',
-                    ].join(' ')}
-                  >
-                    🛠️ ปรับเองทุกใบ
-                  </button>
-                </div>
-              )}
-
-              {/* Quick 4 Auto Sub-Mode Pills when AUTO is active */}
-              {deckMode === 'AUTO' && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-0.5">
-                  {AUTO_DECK_STYLES.map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      disabled={!isHost}
-                      onClick={() =>
-                        void onSetSettings({
-                          deckMode: 'AUTO',
-                          autoDeckStyle: st.id,
-                        })
-                      }
-                      className={[
-                        'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all truncate',
-                        autoStyle === st.id
-                          ? 'bg-amber-400/25 border-amber-300 text-amber-100'
-                          : 'bg-slate-950/60 border-slate-800 text-slate-400',
-                        isHost ? 'hover:border-slate-600' : 'cursor-default',
-                      ].join(' ')}
-                    >
-                      {st.emoji} {st.name.split(' ')[0]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Quick Avatar Changer */}
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-300">
-                เลือก Avatar CEO ของคุณ:
-              </div>
-              <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
-                {CEO_AVATARS.map((av) => {
-                  const chosen = me?.avatarId === av.id;
-                  return (
-                    <button
-                      key={av.id}
-                      type="button"
-                      onClick={() => void onSetAvatar(av.id)}
-                      title={av.title}
-                      className={[
-                        'shrink-0 flex flex-col items-center gap-1 px-2.5 py-2 rounded-2xl border transition-all',
-                        chosen
-                          ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50 scale-105'
-                          : 'bg-slate-900/70 border-slate-800 hover:border-slate-600',
-                      ].join(' ')}
-                    >
-                      <span
-                        className={`w-9 h-9 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-lg shadow`}
-                      >
-                        {av.emoji}
-                      </span>
-                      <span className="text-[10px] text-slate-300 font-medium whitespace-nowrap">
-                        {av.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Players List + Add Bot Button */}
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-amber-400" />
-                  รายชื่อ CEO ในห้อง ({gameState.players.length} / 10)
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-slate-400">
-                    ล้มละลาย: <strong className="text-red-300">{bankruptcyCount} ใบ</strong>
-                  </span>
-                  {isHost && gameState.players.length < 10 && (
-                    <button
-                      type="button"
-                      onClick={() => void onAddBot()}
-                      className="px-2.5 py-1 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 text-xs font-bold flex items-center gap-1 transition-all"
-                    >
-                      <Bot className="w-3.5 h-3.5" />
-                      + เพิ่มบอท AI
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scroll pr-1">
+              {/* Seated Player Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto custom-scroll pr-1">
                 {gameState.players.map((p) => {
                   const av = getAvatarById(p.avatarId);
                   return (
                     <div
                       key={p.id}
                       className={[
-                        'flex items-center justify-between px-3 py-2.5 rounded-xl border',
+                        'flex items-center justify-between px-3 py-2.5 rounded-2xl border transition-all',
                         p.id === gameState.myId
-                          ? 'bg-amber-500/10 border-amber-500/40'
+                          ? 'bg-gradient-to-r from-amber-500/18 to-amber-500/5 border-amber-400/55 shadow-md'
                           : p.isBot
-                            ? 'bg-violet-950/30 border-violet-500/30'
-                            : 'bg-slate-900/80 border-slate-800',
+                            ? 'bg-violet-950/35 border-violet-400/30'
+                            : 'bg-slate-900/75 border-white/10',
                       ].join(' ')}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className={`w-8 h-8 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-base shrink-0 shadow`}
+                          className={`w-9 h-9 rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center text-lg shrink-0 shadow-md border border-white/30`}
                         >
                           {av.emoji}
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-sm text-slate-100 truncate">
+                            <span className="font-bold text-sm text-slate-100 truncate">
                               {p.name}
                             </span>
                             {p.id === gameState.myId && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
+                              <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 shrink-0">
                                 คุณ
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 truncate">
+                          <div className="text-[10.5px] text-slate-400 truncate">
                             {p.isBot ? 'AI CEO อัจฉริยะ' : av.title}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         {p.isHost && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold flex items-center gap-1">
-                            <Crown className="w-3 h-3" /> Host
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-300 font-bold flex items-center gap-0.5">
+                            <Crown className="w-2.5 h-2.5" /> Host
                           </span>
                         )}
                         {p.isBot && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 font-bold flex items-center gap-1">
-                            <Bot className="w-3 h-3" /> AI
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/45 text-violet-200 font-bold">
+                            AI
                           </span>
                         )}
                         {!p.connected && !p.isBot && (
@@ -505,7 +303,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                           <button
                             type="button"
                             onClick={() => void onKickPlayer(p.id)}
-                            className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-400"
+                            className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-500 hover:text-rose-300"
                             title="นำออกจากห้อง"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -516,9 +314,261 @@ export const Lobby: React.FC<LobbyProps> = ({
                   );
                 })}
               </div>
+
+              {/* Compact Avatar Switcher */}
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <div className="text-xs font-bold text-slate-300 flex items-center justify-between">
+                  <span>เปลี่ยนตัวละคร CEO ของคุณ</span>
+                  <span className="text-[11px] text-amber-300">
+                    {getAvatarById(me?.avatarId).title}
+                  </span>
+                </div>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
+                  {CEO_AVATARS.map((av) => {
+                    const chosen = me?.avatarId === av.id;
+                    return (
+                      <button
+                        key={av.id}
+                        type="button"
+                        onClick={() => void onSetAvatar(av.id)}
+                        title={av.title}
+                        className={[
+                          'shrink-0 w-10 h-10 rounded-2xl bg-gradient-to-br flex items-center justify-center text-lg transition-all',
+                          av.gradient,
+                          chosen
+                            ? 'ring-2 ring-amber-300 scale-110 shadow-lg'
+                            : 'opacity-55 hover:opacity-95',
+                        ].join(' ')}
+                      >
+                        {av.emoji}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Start Button */}
+            {/* RIGHT COLUMN: Match Rules, Deck Customizer & Timers */}
+            <div className="lg:col-span-6 bg-[#0B0F1A]/88 backdrop-blur-xl border border-white/12 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+              {/* 1. Game Mode Toggle */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-amber-200 uppercase tracking-wider">
+                    1. โหมดความเดือดของตลาด
+                  </span>
+                  {!isHost && (
+                    <span className="text-[11px] text-slate-400">(รอ Host ตั้งค่า)</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => void onSetMode('NORMAL')}
+                    className={[
+                      'p-3 rounded-2xl border text-left transition-all',
+                      gameState.mode === 'NORMAL'
+                        ? 'bg-emerald-500/15 border-emerald-400 ring-1 ring-emerald-400/40'
+                        : 'bg-slate-900/70 border-white/10 opacity-70',
+                      isHost ? 'cursor-pointer hover:border-white/30' : 'cursor-default',
+                    ].join(' ')}
+                  >
+                    <div className="flex items-center gap-1.5 font-extrabold text-sm text-emerald-300">
+                      <Shield className="w-4 h-4" />
+                      โหมดปกติ
+                    </div>
+                    <div className="text-[11px] text-slate-300/80 mt-0.5">
+                      ล้มละลาย {Math.max(1, readyCount - 1)} ใบ (N - 1)
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => void onSetMode('HARDCORE')}
+                    className={[
+                      'p-3 rounded-2xl border text-left transition-all',
+                      gameState.mode === 'HARDCORE'
+                        ? 'bg-rose-500/15 border-rose-400 ring-1 ring-rose-400/40'
+                        : 'bg-slate-900/70 border-white/10 opacity-70',
+                      isHost ? 'cursor-pointer hover:border-white/30' : 'cursor-default',
+                    ].join(' ')}
+                  >
+                    <div className="flex items-center gap-1.5 font-extrabold text-sm text-rose-300">
+                      <Flame className="w-4 h-4" />
+                      โหมดฮาร์ดคอร์
+                    </div>
+                    <div className="text-[11px] text-slate-300/80 mt-0.5">
+                      จัดเต็มล้มละลายโหดสุด!
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Deck Customizer & Auto-Scale Card */}
+              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-slate-900/85 to-slate-950/90 border border-amber-400/35 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-extrabold text-amber-200 flex items-center gap-1.5">
+                    <Layers className="w-4 h-4 text-amber-400" />
+                    2. กองการ์ด ({deckStats.totalCards} ใบ)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDeckCustomizer(true)}
+                    className="px-2.5 py-1 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/60 text-amber-100 text-[11px] font-extrabold flex items-center gap-1 transition-all"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    {isHost ? 'ปรับการ์ด / โหมดอัตโนมัติ' : 'ดูรายการการ์ด'}
+                  </button>
+                </div>
+
+                {isHost ? (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void onSetSettings({ deckMode: 'STANDARD' })}
+                      className={[
+                        'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
+                        deckMode === 'STANDARD'
+                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                          : 'bg-slate-950/70 border-white/10 text-slate-400 hover:border-white/25',
+                      ].join(' ')}
+                    >
+                      📦 124 ใบเดิม
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onSetSettings({
+                          deckMode: 'AUTO',
+                          autoDeckStyle: autoStyle,
+                        })
+                      }
+                      className={[
+                        'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
+                        deckMode === 'AUTO'
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                          : 'bg-slate-950/70 border-white/10 text-slate-400 hover:border-white/25',
+                      ].join(' ')}
+                    >
+                      ⚡ อัตโนมัติ ({effectivePlayers} คน)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowDeckCustomizer(true)}
+                      className={[
+                        'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all',
+                        deckMode === 'CUSTOM'
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                          : 'bg-slate-950/70 border-white/10 text-slate-400 hover:border-white/25',
+                      ].join(' ')}
+                    >
+                      🛠️ ปรับเอง
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-xs text-amber-100/90 font-semibold">
+                    {deckMode === 'STANDARD'
+                      ? '📦 ชุดมาตรฐาน 124 ใบ'
+                      : deckMode === 'AUTO'
+                        ? `⚡ อัตโนมัติ: ${autoStyleInfo?.emoji ?? ''} ${autoStyleInfo?.name ?? 'สมดุล'}`
+                        : '🛠️ ชุดการ์ดปรับแต่งพิเศษ'}
+                  </div>
+                )}
+
+                {deckMode === 'AUTO' && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {AUTO_DECK_STYLES.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          void onSetSettings({
+                            deckMode: 'AUTO',
+                            autoDeckStyle: st.id,
+                          })
+                        }
+                        className={[
+                          'py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all truncate',
+                          autoStyle === st.id
+                            ? 'bg-amber-400/25 border-amber-300 text-amber-100'
+                            : 'bg-slate-950/70 border-white/10 text-slate-400',
+                          isHost ? 'hover:border-white/30' : 'cursor-default',
+                        ].join(' ')}
+                      >
+                        {st.emoji} {st.name.split(' ')[0]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Custom Room Timers */}
+              <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10 space-y-2.5">
+                <div className="text-xs font-extrabold text-slate-200 flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+                  3. ตั้งค่าเวลาในห้อง
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
+                      <Zap className="w-3 h-3 text-amber-300" />
+                      เวลาขัดขวาง (Action Window)
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([3, 5, 8] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() => void onSetSettings({ actionWindowSec: sec })}
+                          className={[
+                            'py-1.5 rounded-xl text-xs font-bold border transition-all',
+                            gameState.settings.actionWindowSec === sec
+                              ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                              : 'bg-slate-950/70 border-white/10 text-slate-400',
+                            isHost ? 'hover:border-white/25' : 'cursor-default',
+                          ].join(' ')}
+                        >
+                          {sec} วิ
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-sky-300" />
+                      จับเวลาเทิร์น (กัน AFK)
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {([0, 30, 45, 60] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() => void onSetSettings({ turnTimeoutSec: sec })}
+                          className={[
+                            'py-1.5 rounded-xl text-xs font-bold border transition-all',
+                            gameState.settings.turnTimeoutSec === sec
+                              ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                              : 'bg-slate-950/70 border-white/10 text-slate-400',
+                            isHost ? 'hover:border-white/25' : 'cursor-default',
+                          ].join(' ')}
+                        >
+                          {sec === 0 ? 'ปิด' : `${sec} วิ`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Launch Action Dock */}
+          <div>
             {isHost ? (
               <button
                 type="button"
@@ -532,22 +582,22 @@ export const Lobby: React.FC<LobbyProps> = ({
                   }
                 }}
                 className={[
-                  'w-full py-3.5 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2 transition-all',
+                  'w-full py-4 rounded-2xl font-black text-base sm:text-lg flex items-center justify-center gap-2.5 transition-all active:scale-[0.99]',
                   canStart
-                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:brightness-110 text-slate-950 shadow-xl shadow-amber-500/25'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed',
+                    ? 'bg-gradient-to-r from-[#D4AF37] via-[#FFF0B3] to-[#D4AF37] hover:brightness-110 text-[#1A110B] shadow-[0_12px_35px_rgba(212,175,55,0.45)] border border-[#FFF7D6]'
+                    : 'bg-slate-900/90 border border-slate-700 text-slate-500 cursor-not-allowed',
                 ].join(' ')}
               >
                 <Play className="w-5 h-5 fill-current" />
                 {readyCount < 2
-                  ? 'รอ CEO อย่างน้อย 2 คน (หรือกด + เพิ่มบอท AI เพื่อเล่นได้เลย!)'
+                  ? 'รอ CEO อย่างน้อย 2 คน (กด "+ เพิ่มบอท AI" เพื่อเริ่มเล่นคนเดียวได้เลย!)'
                   : busy
-                    ? `กำลังแจกไพ่ ${deckStats.totalCards} ใบ...`
-                    : `เริ่มเกมเลย! (${readyCount} CEO • ${deckStats.totalCards} ใบ)`}
+                    ? `กำลังสับและแจกไพ่ ${deckStats.totalCards} ใบ...`
+                    : `เริ่มศึก The Great Bankruptcy! (${readyCount} CEO • ${deckStats.totalCards} ใบ)`}
               </button>
             ) : (
-              <div className="w-full py-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center text-sm text-slate-400">
-                รอ Host กดเริ่มเกม... เตรียมแผนหักหลังให้พร้อม!
+              <div className="w-full py-4 rounded-2xl bg-[#0B0F1A]/90 backdrop-blur border border-amber-400/30 text-center text-sm font-bold text-amber-200/90">
+                ⏳ รอ Host กดเริ่มเกม... เตรียมแผนหักหลังให้พร้อม!
               </div>
             )}
           </div>
@@ -568,201 +618,329 @@ export const Lobby: React.FC<LobbyProps> = ({
     );
   }
 
-  // Landing Screen (Create or Join Room)
+  // =========================================================================
+  // 2. PREMIUM VIP LANDING SCREEN (Create or Join Room)
+  // =========================================================================
+  const chosenAvatarObj = getAvatarById(selectedAvatar);
+
   return (
-    <div className="min-h-screen bg-wallstreet-grid flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-5">
-        {/* Hero Brand */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-            <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
-            V2.0 • AI BOTS • SOUND FX • MVP AWARDS
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400 bg-clip-text text-transparent">
-            The Great Bankruptcy
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-slate-300">
-            ชัยชนะของผู้อยู่รอด — หักหลัง ชิงทุน อย่าให้บริษัทล้ม!
-          </p>
+    <div className="min-h-[100dvh] bg-poker-felt relative overflow-x-hidden flex flex-col">
+      {/* Luxury Layered Spotlight + Vignette + Subtle Art Deco Grid */}
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(245,215,110,0.18),transparent_65%),radial-gradient(circle_at_50%_55%,rgba(8,10,18,0.35),rgba(4,5,10,0.9))]" />
+      <div
+        className="pointer-events-none fixed inset-0 opacity-20"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(212,175,55,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(212,175,55,0.08) 1px, transparent 1px)',
+          backgroundSize: '42px 42px',
+        }}
+      />
+
+      {/* Top Glass Utility Bar */}
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 pt-4 flex items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[11px] font-bold text-slate-200">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              connected
+                ? 'bg-emerald-400 shadow-[0_0_8px_#34D399]'
+                : 'bg-rose-500 animate-pulse'
+            }`}
+          />
+          <span>{connected ? 'เซิร์ฟเวอร์ออนไลน์พร้อมลุย' : 'กำลังเชื่อมต่อเซิร์ฟเวอร์...'}</span>
         </div>
 
-        {/* Main Card */}
-        <div className="bg-[#101726]/95 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/70 border border-slate-800">
-            <button
-              type="button"
-              onClick={() => setTab('CREATE')}
-              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
-                tab === 'CREATE'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              สร้างห้องใหม่
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('JOIN')}
-              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
-                tab === 'JOIN'
-                  ? 'bg-amber-500 text-slate-950 shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              เข้าร่วมห้อง
-            </button>
-          </div>
-
-          <form
-            className="space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (busy || !connected) return;
-              setBusy(true);
-              try {
-                if (tab === 'CREATE') {
-                  await onCreateRoom(name, selectedAvatar);
-                } else {
-                  await onJoinRoom(roomCodeInput, name, selectedAvatar);
-                }
-              } finally {
-                setBusy(false);
-              }
-            }}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={onOpenThemePicker}
+            style={{ borderColor: `${theme.borderAccent}80` }}
+            className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all"
           >
-            {/* Avatar selector */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                เลือกตัวละคร CEO ({getAvatarById(selectedAvatar).title})
-              </label>
-              <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
-                {CEO_AVATARS.map((av) => {
-                  const chosen = selectedAvatar === av.id;
-                  return (
-                    <button
-                      key={av.id}
-                      type="button"
-                      onClick={() => setSelectedAvatar(av.id)}
-                      title={av.title}
-                      className={[
-                        'shrink-0 w-11 h-11 rounded-2xl bg-gradient-to-br flex items-center justify-center text-xl transition-all',
-                        av.gradient,
-                        chosen
-                          ? 'ring-2 ring-white scale-110 shadow-lg'
-                          : 'opacity-55 hover:opacity-90',
-                      ].join(' ')}
-                    >
-                      {av.emoji}
-                    </button>
-                  );
-                })}
+            <Palette className="w-3.5 h-3.5" />
+            <span>{theme.emoji}</span>
+            <span className="hidden sm:inline">{theme.name}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAudioSettings}
+            className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/15 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+          >
+            <Music className="w-3.5 h-3.5 text-amber-300" />
+            <span className="hidden sm:inline">เสียง / เพลง</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenRulebook}
+            className="px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 backdrop-blur-md border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>คู่มือ</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split Hero Container */}
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8 flex items-center justify-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
+          {/* LEFT: Luxury Brand + Live 3D Fanned Card Showcase */}
+          <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-5">
+            <div className="space-y-2.5">
+              <div
+                style={{ borderColor: `${theme.borderAccent}70` }}
+                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 backdrop-blur border text-amber-200 text-[11px] font-extrabold tracking-wider uppercase shadow"
+              >
+                <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
+                VIP CORPORATE CARD GAME • 2–10 CEOs
+              </div>
+
+              <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.08] text-gold-metallic drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]">
+                The Great
+                <br />
+                Bankruptcy
+              </h1>
+
+              <p className="text-base sm:text-lg font-extrabold text-[#FFF4D2]">
+                ชัยชนะของผู้อยู่รอด
+              </p>
+
+              <p className="text-xs sm:text-sm text-slate-200/80 max-w-md leading-relaxed">
+                เกมการ์ดหักหลังสายปั่นในห้องประชุมเจ้าสัว — ชิงทุน ยัดซองตลาดมืด
+                ขัดขวาง สะท้อนกลับ อย่าให้บริษัทของคุณจั่วโดนล้มละลาย!
+              </p>
+            </div>
+
+            {/* Live 3D Fanned Card Showcase (Responds to Active Theme!) */}
+            <div className="relative flex items-center justify-center py-3 sm:py-4 select-none">
+              {/* Warm Backlight Halo */}
+              <div className="pointer-events-none absolute w-56 h-36 rounded-full bg-amber-400/20 blur-2xl" />
+
+              <div className="relative flex items-center justify-center">
+                <div className="-rotate-12 translate-x-5 translate-y-2 opacity-95 transition-transform duration-300 hover:-rotate-[15deg] hover:-translate-y-1 pointer-events-none">
+                  <CardView card={SHOWCASE_BANKRUPTCY} size="sm" />
+                </div>
+
+                <div className="relative z-10 scale-105 transition-transform duration-300 hover:-translate-y-2 drop-shadow-[0_18px_28px_rgba(0,0,0,0.85)]">
+                  <CardBack size="sm" />
+                </div>
+
+                <div className="rotate-12 -translate-x-5 translate-y-2 opacity-95 transition-transform duration-300 hover:rotate-[15deg] hover:-translate-y-1 pointer-events-none">
+                  <CardView card={SHOWCASE_STOP} size="sm" />
+                </div>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                ชื่อ CEO ของคุณ
-              </label>
-              <input
-                type="text"
-                maxLength={20}
-                required
-                placeholder="เช่น เจ้าสัวบิ๊ก, CEO สายปั่น..."
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 outline-none text-slate-100 text-sm"
-              />
-            </div>
-
-            {tab === 'JOIN' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  รหัสห้อง 4 หลัก
-                </label>
-                <input
-                  type="text"
-                  maxLength={4}
-                  required
-                  placeholder="เช่น BKK9"
-                  value={roomCodeInput}
-                  onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 outline-none text-amber-300 font-extrabold tracking-[0.25em] uppercase text-center text-lg"
-                />
+            {/* Highlight Feature Chips */}
+            <div className="grid grid-cols-3 gap-2 w-full max-w-md">
+              <div className="px-2.5 py-2 rounded-2xl bg-black/40 backdrop-blur border border-white/10 text-center">
+                <div className="text-base">🃏</div>
+                <div className="text-[11px] font-extrabold text-amber-200 mt-0.5">
+                  124 การ์ด
+                </div>
+                <div className="text-[9.5px] text-slate-400">ปรับเอง/ออโต้ได้</div>
               </div>
-            )}
+              <div className="px-2.5 py-2 rounded-2xl bg-black/40 backdrop-blur border border-white/10 text-center">
+                <div className="text-base">🤖</div>
+                <div className="text-[11px] font-extrabold text-violet-200 mt-0.5">
+                  บอท AI CEO
+                </div>
+                <div className="text-[9.5px] text-slate-400">เล่นคนเดียวได้</div>
+              </div>
+              <div className="px-2.5 py-2 rounded-2xl bg-black/40 backdrop-blur border border-white/10 text-center">
+                <div className="text-base">🎨</div>
+                <div className="text-[11px] font-extrabold text-emerald-200 mt-0.5">
+                  6 ธีม + เพลง
+                </div>
+                <div className="text-[9.5px] text-slate-400">เปลี่ยนสดได้ทันที</div>
+              </div>
+            </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={
-                busy ||
-                !connected ||
-                !name.trim() ||
-                (tab === 'JOIN' && roomCodeInput.trim().length !== 4)
-              }
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all"
+          {/* RIGHT: VIP Entry Panel (Create / Join Room) */}
+          <div className="lg:col-span-6 flex justify-center lg:justify-end">
+            <div
+              style={{ borderColor: `${theme.borderAccent}85` }}
+              className="w-full max-w-md bg-[#0B0F1A]/90 backdrop-blur-xl border-2 rounded-3xl p-5 sm:p-6 shadow-[0_24px_65px_rgba(0,0,0,0.75)] relative overflow-hidden space-y-5"
             >
-              {tab === 'CREATE' ? (
-                <>
-                  <Crown className="w-4 h-4" />
-                  {busy ? 'กำลังเปิดห้อง...' : 'สร้างห้องประชุม (เล่นกับเพื่อนหรือบอท AI)'}
-                </>
-              ) : (
-                <>
-                  <UserPlus className="w-4 h-4" />
-                  {busy ? 'กำลังเข้าร่วม...' : 'เข้าร่วมห้องประชุม'}
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5 text-slate-400">
+              {/* Subtle Art Deco Corner Accents */}
               <span
-                className={`w-2 h-2 rounded-full ${
-                  connected ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse'
-                }`}
+                style={{ borderColor: theme.borderAccent }}
+                className="pointer-events-none absolute top-2.5 left-2.5 w-3.5 h-3.5 border-t-2 border-l-2 opacity-75"
               />
-              {connected ? 'เซิร์ฟเวอร์พร้อมลุย' : 'กำลังเชื่อมต่อเซิร์ฟเวอร์...'}
-            </span>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={onOpenThemePicker}
-                className="text-slate-300 hover:text-amber-300 font-semibold flex items-center gap-1"
+              <span
+                style={{ borderColor: theme.borderAccent }}
+                className="pointer-events-none absolute top-2.5 right-2.5 w-3.5 h-3.5 border-t-2 border-r-2 opacity-75"
+              />
+              <span
+                style={{ borderColor: theme.borderAccent }}
+                className="pointer-events-none absolute bottom-2.5 left-2.5 w-3.5 h-3.5 border-b-2 border-l-2 opacity-75"
+              />
+              <span
+                style={{ borderColor: theme.borderAccent }}
+                className="pointer-events-none absolute bottom-2.5 right-2.5 w-3.5 h-3.5 border-b-2 border-r-2 opacity-75"
+              />
+
+              {/* Segmented Tabs */}
+              <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-black/55 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setTab('CREATE')}
+                  className={[
+                    'py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5',
+                    tab === 'CREATE'
+                      ? 'bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] text-[#1A110B] shadow-lg'
+                      : 'text-slate-400 hover:text-white',
+                  ].join(' ')}
+                >
+                  <Crown className="w-4 h-4" />
+                  สร้างห้องใหม่
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('JOIN')}
+                  className={[
+                    'py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-1.5',
+                    tab === 'JOIN'
+                      ? 'bg-gradient-to-r from-[#D4AF37] via-[#F5D76E] to-[#D4AF37] text-[#1A110B] shadow-lg'
+                      : 'text-slate-400 hover:text-white',
+                  ].join(' ')}
+                >
+                  <UserPlus className="w-4 h-4" />
+                  เข้าร่วมห้อง
+                </button>
+              </div>
+
+              {/* Live CEO Identity Card Preview */}
+              <div className="p-3 rounded-2xl bg-gradient-to-r from-white/[0.06] via-amber-500/[0.08] to-white/[0.04] border border-amber-400/30 flex items-center gap-3.5">
+                <div
+                  className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${chosenAvatarObj.gradient} flex items-center justify-center text-3xl shadow-xl border-2 border-white/80 shrink-0`}
+                >
+                  {chosenAvatarObj.emoji}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] uppercase tracking-widest text-amber-300/80 font-bold">
+                    บัตรประจำตัวผู้บริหาร
+                  </div>
+                  <div className="text-base font-black text-white truncate">
+                    {name.trim() || 'ชื่อ CEO ของคุณ...'}
+                  </div>
+                  <div className="text-[11px] text-amber-200/80 font-semibold truncate">
+                    ฉายา: {chosenAvatarObj.title}
+                  </div>
+                </div>
+              </div>
+
+              <form
+                className="space-y-4"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (busy || !connected) return;
+                  setBusy(true);
+                  try {
+                    if (tab === 'CREATE') {
+                      await onCreateRoom(name, selectedAvatar);
+                    } else {
+                      await onJoinRoom(roomCodeInput, name, selectedAvatar);
+                    }
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
               >
-                <Palette className="w-3.5 h-3.5 text-amber-400" />
-                ธีม
-              </button>
-              <button
-                type="button"
-                onClick={onOpenAudioSettings}
-                className="text-slate-300 hover:text-amber-300 font-semibold flex items-center gap-1"
-              >
-                <Music className="w-3.5 h-3.5 text-amber-400" />
-                เสียง
-              </button>
-              <button
-                type="button"
-                onClick={onOpenRulebook}
-                className="text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                คู่มือ
-              </button>
+                {/* Avatar Picker */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-2">
+                    เลือกตัวละคร CEO
+                  </label>
+                  <div className="grid grid-cols-5 gap-2">
+                    {CEO_AVATARS.map((av) => {
+                      const chosen = selectedAvatar === av.id;
+                      return (
+                        <button
+                          key={av.id}
+                          type="button"
+                          onClick={() => setSelectedAvatar(av.id)}
+                          title={av.title}
+                          className={[
+                            'h-11 rounded-2xl bg-gradient-to-br flex items-center justify-center text-xl transition-all',
+                            av.gradient,
+                            chosen
+                              ? 'ring-2 ring-white scale-105 shadow-[0_0_16px_rgba(251,191,36,0.6)]'
+                              : 'opacity-55 hover:opacity-95 hover:scale-105',
+                          ].join(' ')}
+                        >
+                          {av.emoji}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* CEO Name Input */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                    ชื่อ CEO ของคุณ
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    required
+                    placeholder="เช่น เจ้าสัวบิ๊ก, CEO สายปั่น..."
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full px-4 py-3 rounded-2xl bg-black/55 border border-white/15 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25 outline-none text-white placeholder:text-slate-500 text-sm font-semibold transition-all"
+                  />
+                </div>
+
+                {/* Room Code Input (JOIN Tab) */}
+                {tab === 'JOIN' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                      รหัสห้อง 4 หลัก
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      required
+                      placeholder="เช่น BKK9"
+                      value={roomCodeInput}
+                      onChange={(e) =>
+                        setRoomCodeInput(e.target.value.toUpperCase())
+                      }
+                      className="w-full px-4 py-3 rounded-2xl bg-black/55 border border-amber-400/40 focus:border-amber-300 focus:ring-2 focus:ring-amber-400/25 outline-none text-amber-300 font-black tracking-[0.3em] uppercase text-center text-xl"
+                    />
+                  </div>
+                )}
+
+                {/* Primary Submit CTA */}
+                <button
+                  type="submit"
+                  disabled={
+                    busy ||
+                    !connected ||
+                    !name.trim() ||
+                    (tab === 'JOIN' && roomCodeInput.trim().length !== 4)
+                  }
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#FFF0B3] to-[#D4AF37] hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-[#1A110B] font-black text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_10px_30px_rgba(212,175,55,0.4)] border border-[#FFF7D6] transition-all"
+                >
+                  {tab === 'CREATE' ? (
+                    <>
+                      <Crown className="w-4 h-4" />
+                      {busy ? 'กำลังเปิดห้อง...' : 'เปิดห้องประชุมเลย!'}
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="w-4 h-4" />
+                      {busy ? 'กำลังเข้าร่วม...' : 'เข้าร่วมห้องประชุม'}
+                    </>
+                  )}
+                </button>
+              </form>
             </div>
           </div>
         </div>
-
-        <div className="flex items-center justify-center gap-3 text-[11px] text-slate-500 flex-wrap">
-          <span className="flex items-center gap-1">
-            <Skull className="w-3.5 h-3.5 text-red-400/70" /> 124 การ์ดแท้
-          </span>
-          <span>•</span>
-          <span>บอท AI CEO</span>
-          <span>•</span>
-          <span>ตลาดมืดห้ามทอน</span>
-        </div>
-      </div>
+      </main>
     </div>
   );
 };

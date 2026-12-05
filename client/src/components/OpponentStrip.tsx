@@ -165,34 +165,68 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
     orderedTurnNodes.length >= 2
       ? orderedTurnNodes.map((from, idx) => {
           const to = orderedTurnNodes[(idx + 1) % orderedTurnNodes.length];
-          const dx = to.x - from.x;
-          const dy = to.y - from.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          const ux = dx / dist;
-          const uy = dy / dist;
 
-          // Trim ends so arrows cleanly start/end outside avatar pods
-          const startPad = Math.min(115, dist * 0.24);
-          const endPad = Math.min(125, dist * 0.26);
-          const x1 = from.x + ux * startPad;
-          const y1 = from.y + uy * startPad;
-          const x2 = to.x - ux * endPad;
-          const y2 = to.y - uy * endPad;
+          // True Smooth Elliptical Ring Arc around table center (500, 535)
+          const cx0 = 500;
+          const cy0 = 535;
+          const rx0 = 405;
+          const ry0 = 415;
 
-          // Gentle outward curve around center felt (special clean left/right arcs for 1v1)
-          const mx = (x1 + x2) / 2;
-          const my = (y1 + y2) / 2;
-          let cx = mx + (mx - 500) * 0.16;
-          let cy = my + (my - 500) * 0.16;
-          if (orderedTurnNodes.length === 2) {
-            const sideSign = idx === 0 ? (direction === 1 ? -1 : 1) : (direction === 1 ? 1 : -1);
-            cx = 500 + sideSign * 260;
-            cy = 535;
+          const nx1 = (from.x - cx0) / rx0;
+          const ny1 = (from.y - cy0) / ry0;
+          const nx2 = (to.x - cx0) / rx0;
+          const ny2 = (to.y - cy0) / ry0;
+
+          const theta1 = Math.atan2(ny1, nx1);
+          const theta2 = Math.atan2(ny2, nx2);
+          const r1 = Math.max(0.84, Math.min(1.06, Math.hypot(nx1, ny1)));
+          const r2 = Math.max(0.84, Math.min(1.06, Math.hypot(nx2, ny2)));
+
+          // In screen coords (Y down), CW = increasing angle, CCW = decreasing angle
+          const TWO_PI = Math.PI * 2;
+          let deltaTheta = 0;
+          if (direction === 1) {
+            deltaTheta = (((theta2 - theta1) % TWO_PI) + TWO_PI) % TWO_PI;
+            if (deltaTheta < 0.05) deltaTheta = TWO_PI;
+          } else {
+            const ccw = (((theta1 - theta2) % TWO_PI) + TWO_PI) % TWO_PI;
+            deltaTheta = -(ccw < 0.05 ? TWO_PI : ccw);
           }
 
-          // Tangent at end of quadratic Bezier (from control point -> end point) for crisp arrowhead
-          const tdx = x2 - cx;
-          const tdy = y2 - cy;
+          const sign = deltaTheta >= 0 ? 1 : -1;
+          const absSpan = Math.abs(deltaTheta);
+          // Trim angle symmetrically so arc starts & ends neatly outside avatar pods
+          const padAngle = Math.min(0.24, absSpan * 0.22);
+          const aStart = theta1 + sign * padAngle;
+          const aEnd = theta1 + deltaTheta - sign * padAngle;
+
+          const steps = 18;
+          const pts: Array<{ x: number; y: number }> = [];
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const a = aStart + (aEnd - aStart) * t;
+            // Blend radius smoothly toward an outer rounded ring (0.98) at midpoint
+            const linearR = r1 + (r2 - r1) * t;
+            const arcLift = Math.sin(t * Math.PI);
+            const r = linearR * (1 - arcLift * 0.45) + 0.98 * (arcLift * 0.45);
+            pts.push({
+              x: cx0 + rx0 * r * Math.cos(a),
+              y: cy0 + ry0 * r * Math.sin(a),
+            });
+          }
+
+          const pathD = pts
+            .map(
+              (p, i) =>
+                `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+            )
+            .join(' ');
+
+          // Exact tangent at arc end for crisp aligned arrowhead
+          const prevPt = pts[pts.length - 2];
+          const endPt = pts[pts.length - 1];
+          const tdx = endPt.x - prevPt.x;
+          const tdy = endPt.y - prevPt.y;
           const tLen = Math.hypot(tdx, tdy) || 1;
           const tux = tdx / tLen;
           const tuy = tdy / tLen;
@@ -201,18 +235,18 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
 
           const headLen = 22;
           const headWing = 11;
-          const tipX = x2;
-          const tipY = y2;
-          const leftWingX = x2 - tux * headLen + px * headWing;
-          const leftWingY = y2 - tuy * headLen + py * headWing;
-          const rightWingX = x2 - tux * headLen - px * headWing;
-          const rightWingY = y2 - tuy * headLen - py * headWing;
+          const tipX = endPt.x;
+          const tipY = endPt.y;
+          const leftWingX = endPt.x - tux * headLen + px * headWing;
+          const leftWingY = endPt.y - tuy * headLen + py * headWing;
+          const rightWingX = endPt.x - tux * headLen - px * headWing;
+          const rightWingY = endPt.y - tuy * headLen - py * headWing;
 
           const isActiveEdge = from.id === currentTurnPlayerId;
 
           return {
             key: `${from.id}_${to.id}_${direction}`,
-            pathD: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+            pathD,
             headPoints: `${tipX.toFixed(1)},${tipY.toFixed(1)} ${leftWingX.toFixed(1)},${leftWingY.toFixed(1)} ${rightWingX.toFixed(1)},${rightWingY.toFixed(1)}`,
             isActiveEdge,
             delaySec: idx * 0.75,
