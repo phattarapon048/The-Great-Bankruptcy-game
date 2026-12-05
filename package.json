@@ -1,0 +1,13 @@
+{
+  "name": "the-great-bankruptcy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Great Bankruptcy (ชัยชนะของผู้อยู่รอด) — Real-time Online Multiplayer Satirical Corporate Warfare Card Game",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev": "npx --yes concurrently -n SERVER,CLIENT -c cyan,yellow \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build && npm --prefix server run build",
+    "start": "node server/dist/server/src/index.js",
+    "test:engine": "npm --prefix server run test:engine"
+  }
+}

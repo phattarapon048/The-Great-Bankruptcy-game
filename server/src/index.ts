@@ -1,0 +1,285 @@
+import path from 'path';
+import fs from 'fs';
+import http from 'http';
+import express from 'express';
+import cors from 'cors';
+import { Server } from 'socket.io';
+import { GameEngine } from './gameEngine';
+import { BlackMarketDealType, GameMode, JoinRoomResult, SocketAck } from '../../shared/types';
+
+const PORT = Number(process.env.PORT) || 3000;
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const httpServer = http.createServer(app);
+const io = new Server(httpServer, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+});
+
+const engine = new GameEngine((roomCode) => {
+  broadcastRoomState(roomCode);
+});
+
+function broadcastRoomState(roomCode: string): void {
+  const room = engine.getRoom(roomCode);
+  if (!room) return;
+
+  for (const player of room.players) {
+    if (!player.socketId) continue;
+    const state = engine.getClientState(roomCode, player.id);
+    if (state) {
+      io.to(player.socketId).emit('game:state', state);
+    }
+  }
+}
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, status: 'running', timestamp: Date.now() });
+});
+
+// Serve built client static files in production
+const candidateClientDirs = [
+  path.resolve(__dirname, '../../../../client/dist'), // from server/dist/server/src
+  path.resolve(__dirname, '../../client/dist'),       // from server/src
+  path.resolve(process.cwd(), 'client/dist'),         // from repo root
+];
+const clientDistDir = candidateClientDirs.find((dir) =>
+  fs.existsSync(path.join(dir, 'index.html'))
+);
+
+if (clientDistDir) {
+  app.use(express.static(clientDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/socket.io') || req.path.startsWith('/api')) {
+      return next();
+    }
+    res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+}
+
+io.on('connection', (socket) => {
+  const safeAck = <T>(
+    ack: ((res: SocketAck<T>) => void) | undefined,
+    fn: () => T
+  ) => {
+    try {
+      const data = fn();
+      ack?.({ ok: true, data });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดที่ไม่คาดคิด';
+      ack?.({ ok: false, error: message });
+    }
+  };
+
+  socket.on(
+    'room:create',
+    (payload: { name: string }, ack?: (res: SocketAck<JoinRoomResult>) => void) => {
+      safeAck(ack, () => engine.createRoom(payload?.name ?? '', socket.id));
+    }
+  );
+
+  socket.on(
+    'room:join',
+    (
+      payload: { roomCode: string; name: string },
+      ack?: (res: SocketAck<JoinRoomResult>) => void
+    ) => {
+      safeAck(ack, () =>
+        engine.joinRoom(payload?.roomCode ?? '', payload?.name ?? '', socket.id)
+      );
+    }
+  );
+
+  socket.on(
+    'room:reconnect',
+    (
+      payload: { roomCode: string; reconnectToken: string },
+      ack?: (res: SocketAck<JoinRoomResult>) => void
+    ) => {
+      safeAck(ack, () =>
+        engine.reconnectPlayer(
+          payload?.roomCode ?? '',
+          payload?.reconnectToken ?? '',
+          socket.id
+        )
+      );
+    }
+  );
+
+  socket.on('room:leave', (ack?: (res: SocketAck) => void) => {
+    safeAck(ack, () => {
+      engine.leaveRoom(socket.id);
+      return undefined;
+    });
+  });
+
+  socket.on(
+    'lobby:setMode',
+    (payload: { mode: GameMode }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.setGameMode(mem.roomCode, mem.playerId, payload.mode);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'lobby:kick',
+    (payload: { targetId: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.kickDisconnectedInLobby(mem.roomCode, mem.playerId, payload.targetId);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on('game:start', (ack?: (res: SocketAck) => void) => {
+    safeAck(ack, () => {
+      const mem = engine.getSocketMembership(socket.id);
+      if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+      engine.startGame(mem.roomCode, mem.playerId);
+      return undefined;
+    });
+  });
+
+  socket.on('game:returnLobby', (ack?: (res: SocketAck) => void) => {
+    safeAck(ack, () => {
+      const mem = engine.getSocketMembership(socket.id);
+      if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+      engine.returnToLobby(mem.roomCode, mem.playerId);
+      return undefined;
+    });
+  });
+
+  socket.on(
+    'game:playCard',
+    (
+      payload: { cardId: string; targetId?: string },
+      ack?: (res: SocketAck) => void
+    ) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.playCard(mem.roomCode, mem.playerId, payload.cardId, payload.targetId);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'game:blackMarket',
+    (
+      payload: {
+        dealType: BlackMarketDealType;
+        coinCardIds: string[];
+        targetId?: string;
+      },
+      ack?: (res: SocketAck) => void
+    ) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.playBlackMarket(
+          mem.roomCode,
+          mem.playerId,
+          payload.dealType,
+          payload.coinCardIds ?? [],
+          payload.targetId
+        );
+        return undefined;
+      });
+    }
+  );
+
+  socket.on('game:passWindow', (ack?: (res: SocketAck) => void) => {
+    safeAck(ack, () => {
+      const mem = engine.getSocketMembership(socket.id);
+      if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+      engine.passActionWindow(mem.roomCode, mem.playerId);
+      return undefined;
+    });
+  });
+
+  socket.on('game:draw', (ack?: (res: SocketAck) => void) => {
+    safeAck(ack, () => {
+      const mem = engine.getSocketMembership(socket.id);
+      if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+      engine.drawCard(mem.roomCode, mem.playerId);
+      return undefined;
+    });
+  });
+
+  socket.on(
+    'game:finishSeeFuture',
+    (payload: { orderedCardIds?: string[] }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.finishSeeFuture(mem.roomCode, mem.playerId, payload?.orderedCardIds);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'game:respondFavor',
+    (payload: { cardId: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.respondFavor(mem.roomCode, mem.playerId, payload.cardId);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'game:defuse',
+    (
+      payload: { shield: 'BAILOUT' | 'TYCOON_SHIELD' },
+      ack?: (res: SocketAck) => void
+    ) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.chooseDefuse(mem.roomCode, mem.playerId, payload.shield);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'game:reinsert',
+    (
+      payload: { position: number | 'RANDOM' },
+      ack?: (res: SocketAck) => void
+    ) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.reinsertBankruptcy(mem.roomCode, mem.playerId, payload.position);
+        return undefined;
+      });
+    }
+  );
+
+  socket.on('disconnect', () => {
+    engine.handleDisconnect(socket.id);
+  });
+});
+
+httpServer.listen(PORT, () => {
+  console.log(`💼 The Great Bankruptcy server listening on http://localhost:${PORT}`);
+  if (clientDistDir) {
+    console.log(`📦 Serving production client from ${clientDistDir}`);
+  }
+});
