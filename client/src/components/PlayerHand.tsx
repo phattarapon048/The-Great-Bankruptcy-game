@@ -164,7 +164,23 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     : null;
 
   return (
-    <div className="w-full bg-mahogany-rail border-t-2 border-[#D4AF37] pb-2.5 pt-2 px-3 shadow-[0_-14px_34px_rgba(0,0,0,0.75)] relative z-30">
+    <div
+      className={[
+        'w-full bg-mahogany-rail border-t-2 pb-2.5 pt-2 px-3 relative z-30 transition-all duration-300',
+        isMyTurn
+          ? 'border-amber-300 shadow-[0_-10px_38px_rgba(251,191,36,0.42)]'
+          : 'border-[#D4AF37]/70 shadow-[0_-14px_34px_rgba(0,0,0,0.75)]',
+      ].join(' ')}
+    >
+      {/* Glowing "🔥 ถึงตาคุณแล้ว!" Pill on Top Edge of Your Hand Rail */}
+      {isMyTurn && state.turnSubPhase === 'ACTION' && !selectedCard && (
+        <div className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40">
+          <span className="px-3.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[11px] font-black border border-white shadow-[0_0_18px_rgba(251,191,36,0.9)] whitespace-nowrap">
+            ⚡ ถึงตาคุณแล้ว! แตะการ์ด 2 ครั้งเพื่อลง หรือกดจั่ว
+          </span>
+        </div>
+      )}
+
       {/* Subtle inner brass pinstripe */}
       <div className="pointer-events-none absolute inset-x-0 top-[2px] h-[1px] bg-[#FFF0B3]/35" />
 

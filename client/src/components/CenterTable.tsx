@@ -8,9 +8,11 @@ import {
   Flame,
   ScrollText,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import { ClientGameState } from '../../../shared/types';
 import { CARD_DEFINITIONS } from '../../../shared/cards';
+import { getAvatarById } from '../../../shared/avatars';
 import { CardView } from './CardView';
 import { CardBack } from './CardBack';
 import { getOrderedOpponentsWithSeats } from './OpponentStrip';
@@ -26,11 +28,6 @@ interface CenterTableProps {
 
 type FlyOrigin = 'bottom' | 'top' | 'left' | 'right';
 
-/**
- * Center of the VIP Emerald Poker Table:
- * Surrounded by seated opponents, featuring directional flying-card slam animations,
- * 3D stacked Walnut CardBack Draw Deck, natural tilted Discard Pile, and Executive Ledger Log.
- */
 export const CenterTable: React.FC<CenterTableProps> = ({
   state,
   serverTimeOffset,
@@ -41,8 +38,6 @@ export const CenterTable: React.FC<CenterTableProps> = ({
 }) => {
   const [logExpanded, setLogExpanded] = useState(false);
   const [turnSecondsLeft, setTurnSecondsLeft] = useState<number | null>(null);
-
-  // Flying Card Slam Animation state
   const [flyAnim, setFlyAnim] = useState<{ key: number; origin: FlyOrigin } | null>(
     null
   );
@@ -52,7 +47,6 @@ export const CenterTable: React.FC<CenterTableProps> = ({
   const prevDiscardCountRef = useRef<number>(state.discardPileCount);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
 
-  // Detect new card landing on Discard Pile -> trigger directional flying-card animation!
   useEffect(() => {
     const topId = state.discardPileTop?.id ?? null;
     if (
@@ -60,7 +54,6 @@ export const CenterTable: React.FC<CenterTableProps> = ({
       (topId !== prevDiscardTopIdRef.current ||
         state.discardPileCount > prevDiscardCountRef.current)
     ) {
-      // Determine who threw this card onto the felt
       let actorId: string | null = null;
       const stack = state.actionWindow?.stack;
       if (stack && stack.length > 0) {
@@ -97,7 +90,6 @@ export const CenterTable: React.FC<CenterTableProps> = ({
     state.myId,
   ]);
 
-  // Detect card drawn from Draw Deck -> subtle crisp snap on deck
   useEffect(() => {
     if (state.drawDeckCount < prevDeckCountRef.current) {
       setDeckSnapKey((k) => k + 1);
@@ -126,6 +118,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
   const turnPlayer = state.players.find(
     (p) => p.id === state.currentTurnPlayerId
   );
+  const turnAvatar = getAvatarById(turnPlayer?.avatarId);
 
   const lastSkillName = state.lastPlayedSkill
     ? CARD_DEFINITIONS[state.lastPlayedSkill.cardType].name
@@ -136,23 +129,18 @@ export const CenterTable: React.FC<CenterTableProps> = ({
       ? CARD_DEFINITIONS[state.lastPlayedSkill.effectiveType].name
       : null;
 
-  let statusBannerText = turnPlayer
-    ? isMyTurn
-      ? '🎯 เทิร์นของคุณ! แตะการ์ด 2 ครั้งเพื่อลง หรือแตะกองจั่ว'
-      : `⏳ เทิร์นของ ${turnPlayer.isBot ? '🤖 ' : 'CEO '}${turnPlayer.name}`
-    : 'กำลังเตรียมโต๊ะ...';
-
+  let subPhaseNotice: string | null = null;
   if (state.turnSubPhase === 'RESOLVING_FAVOR' && state.pendingFavor) {
-    statusBannerText = `🤝 รอ CEO ${state.pendingFavor.targetName} เลือกส่งการ์ดให้ CEO ${state.pendingFavor.requesterName}...`;
+    subPhaseNotice = `🤝 รอ ${state.pendingFavor.targetName} ส่งการ์ดให้ ${state.pendingFavor.requesterName}`;
   } else if (state.turnSubPhase === 'RESOLVING_DEFUSE' && state.pendingDefuse) {
-    statusBannerText = `💣 CEO ${state.pendingDefuse.playerName} จั่วโดนล้มละลาย! กำลังกู้วิกฤต...`;
+    subPhaseNotice = `💣 ${state.pendingDefuse.playerName} จั่วโดนล้มละลาย! กำลังกู้วิกฤต...`;
   } else if (
     state.turnSubPhase === 'RESOLVING_REINSERT' &&
     state.pendingReinsert
   ) {
-    statusBannerText = `🤫 CEO ${state.pendingReinsert.playerName} กำลังแอบเสียบการ์ดล้มละลายกลับกองจั่ว...`;
+    subPhaseNotice = `🤫 ${state.pendingReinsert.playerName} กำลังแอบเสียบการ์ดล้มละลายกลับกอง...`;
   } else if (state.turnSubPhase === 'RESOLVING_SEE_FUTURE') {
-    statusBannerText = `👁️ CEO ${turnPlayer?.name ?? ''} กำลังแอบดูโผ 3 ใบบนสุด...`;
+    subPhaseNotice = `👁️ ${turnPlayer?.name ?? ''} กำลังแอบดูโผ 3 ใบบนสุด...`;
   }
 
   const recentLogs = [...state.logs].reverse();
@@ -172,24 +160,51 @@ export const CenterTable: React.FC<CenterTableProps> = ({
   return (
     <div
       onClick={onTapTableBackground}
-      className="flex-1 flex flex-col items-center justify-center pt-[86px] sm:pt-[108px] pb-2 px-[72px] sm:px-[140px] gap-2.5 min-h-0 relative"
+      className="flex-1 flex flex-col items-center justify-center pt-[96px] sm:pt-[118px] pb-2 px-[72px] sm:px-[144px] gap-2.5 min-h-0 relative"
     >
       {/* Decorative Gold Art Deco Table Oval Line on Felt */}
       <div className="pointer-events-none absolute inset-x-6 sm:inset-x-14 inset-y-4 rounded-[55px] sm:rounded-[110px] border border-[#D4AF37]/25 shadow-[inset_0_0_45px_rgba(0,0,0,0.3)]" />
       <div className="pointer-events-none absolute inset-x-8 sm:inset-x-16 inset-y-6 rounded-[48px] sm:rounded-[102px] border border-[#D4AF37]/12" />
 
-      {/* Turn Banner, Direction Pill, AFK Countdown & Pending +2 Debt */}
+      {/* UNMISTAKABLE Active Turn Indicator Plaque (Avatar + Large Name + Timer + Direction) */}
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 max-w-xl">
-        <div
-          className={[
-            'px-3 py-1 rounded-full border text-[11px] sm:text-xs font-bold text-center shadow-lg backdrop-blur-sm',
-            isMyTurn && state.turnSubPhase === 'ACTION'
-              ? 'bg-[#2C160A]/95 border-[#F5D76E] text-[#FFF0B3] shadow-[#D4AF37]/20'
-              : 'bg-[#08241C]/90 border-[#D4AF37]/40 text-[#F6EFE2]',
-          ].join(' ')}
-        >
-          {statusBannerText}
-        </div>
+        {turnPlayer && (
+          <div
+            className={[
+              'flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-full border-2 shadow-xl transition-all',
+              isMyTurn
+                ? 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 border-white text-[#1A110B] shadow-amber-500/40'
+                : 'bg-[#1D0E08]/95 border-[#F5D76E] text-[#FFF0B3] shadow-black/50',
+            ].join(' ')}
+          >
+            <span
+              className={`w-7 h-7 rounded-full bg-gradient-to-br ${turnAvatar.gradient} flex items-center justify-center text-sm border border-white/80 shrink-0 shadow`}
+            >
+              {turnAvatar.emoji}
+            </span>
+            <div className="leading-tight">
+              <div className="text-[11px] sm:text-xs font-black flex items-center gap-1">
+                {isMyTurn ? (
+                  <>
+                    <Zap className="w-3.5 h-3.5 fill-current" />
+                    ตาของคุณแล้ว!
+                  </>
+                ) : (
+                  <>ตาของ {turnPlayer.name}</>
+                )}
+              </div>
+              {subPhaseNotice && (
+                <div
+                  className={`text-[9.5px] font-bold ${
+                    isMyTurn ? 'text-[#3B180E]' : 'text-amber-300'
+                  }`}
+                >
+                  {subPhaseNotice}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-[#231008]/90 border border-[#D4AF37]/50 text-[#F5D76E] shadow">
           {state.direction === 1 ? (
@@ -260,13 +275,12 @@ export const CenterTable: React.FC<CenterTableProps> = ({
               key={deckSnapKey}
               className={`relative ${deckSnapKey > 0 ? 'animate-deck-draw-snap' : ''}`}
             >
-              {/* Responsive Deck Size: compact on small portrait phones so seats fit comfortably */}
               <div className="sm:hidden">
                 <CardBack
                   size="sm"
                   className={
                     canDrawNow
-                      ? 'ring-2 ring-[#F5D76E]/85 shadow-[0_10px_22px_rgba(0,0,0,0.7),0_0_20px_rgba(212,175,55,0.35)]'
+                      ? 'ring-2 ring-[#F5D76E]/90 shadow-[0_10px_22px_rgba(0,0,0,0.7),0_0_24px_rgba(251,191,36,0.5)]'
                       : 'shadow-[0_10px_20px_rgba(0,0,0,0.65)]'
                   }
                 />
@@ -276,7 +290,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
                   size="md"
                   className={
                     canDrawNow
-                      ? 'ring-2 ring-[#F5D76E]/85 shadow-[0_14px_30px_rgba(0,0,0,0.7),0_0_24px_rgba(212,175,55,0.35)]'
+                      ? 'ring-2 ring-[#F5D76E]/90 shadow-[0_14px_30px_rgba(0,0,0,0.7),0_0_28px_rgba(251,191,36,0.5)]'
                       : 'shadow-[0_12px_25px_rgba(0,0,0,0.65)]'
                   }
                 />
@@ -305,7 +319,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
           </span>
         </div>
 
-        {/* Natural Tilted Discard Pile with Directional Flying-Card Slam Animation */}
+        {/* Natural Tilted Discard Pile */}
         <div className="flex flex-col items-center gap-1.5">
           <div className="relative">
             {state.discardPileTop ? (
@@ -317,7 +331,6 @@ export const CenterTable: React.FC<CenterTableProps> = ({
                   <div className="pointer-events-none absolute inset-0 rotate-6 translate-x-1.5 translate-y-0.5 rounded-xl sm:rounded-2xl bg-walnut-wood border border-[#D4AF37]/55 opacity-80 shadow-lg" />
                 )}
 
-                {/* Golden Impact Shockwave Ring on Card Landing */}
                 {flyAnim && (
                   <div
                     key={`ring_${flyAnim.key}`}
@@ -325,7 +338,6 @@ export const CenterTable: React.FC<CenterTableProps> = ({
                   />
                 )}
 
-                {/* Newly Played Card Flying in from Player's Seat Direction */}
                 <div
                   key={flyAnim ? `card_${flyAnim.key}` : state.discardPileTop.id}
                   className={`relative rotate-2 ${flyClass}`}
@@ -366,7 +378,7 @@ export const CenterTable: React.FC<CenterTableProps> = ({
         </div>
       </div>
 
-      {/* Executive Ledger Collapsible Live Action Log */}
+      {/* Collapsible Live Action Log */}
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative z-10 w-full max-w-md sm:max-w-lg bg-[#1A0D07]/90 border border-[#D4AF37]/40 rounded-2xl overflow-hidden shadow-lg backdrop-blur-sm"

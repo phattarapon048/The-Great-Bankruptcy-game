@@ -1,87 +1,80 @@
 import React from 'react';
-import { Bot, Crown, Shield, UserX, WifiOff } from 'lucide-react';
+import { Bot, Crown, Shield, UserX, WifiOff, Zap } from 'lucide-react';
 import { PublicPlayer } from '../../../shared/types';
 import { getAvatarById } from '../../../shared/avatars';
 import { CardBack } from './CardBack';
 
 export interface SeatedOpponent {
   player: PublicPlayer;
-  /** Horizontal percentage (0-100) around oval poker table */
   left: number;
-  /** Vertical percentage (0-100) around oval poker table */
   top: number;
-  /** Direction vector for flying card animations */
   side: 'left' | 'top' | 'right';
 }
 
 const SEAT_LAYOUTS: Record<number, Array<[number, number]>> = {
-  1: [[50, 12]],
+  1: [[50, 14]],
   2: [
-    [22, 16],
-    [78, 16],
+    [22, 18],
+    [78, 18],
   ],
   3: [
     [11, 46],
-    [50, 11],
+    [50, 13],
     [89, 46],
   ],
   4: [
     [10, 52],
-    [27, 13],
-    [73, 13],
+    [27, 15],
+    [73, 15],
     [90, 52],
   ],
   5: [
     [10, 56],
-    [19, 17],
-    [50, 10],
-    [81, 17],
+    [19, 18],
+    [50, 12],
+    [81, 18],
     [90, 56],
   ],
   6: [
     [10, 62],
-    [13, 25],
-    [36, 10],
-    [64, 10],
-    [87, 25],
+    [13, 26],
+    [36, 12],
+    [64, 12],
+    [87, 26],
     [90, 62],
   ],
   7: [
     [10, 64],
     [11, 30],
-    [29, 11],
-    [50, 9],
-    [71, 11],
+    [29, 13],
+    [50, 11],
+    [71, 13],
     [89, 30],
     [90, 64],
   ],
   8: [
     [10, 66],
     [10, 35],
-    [23, 13],
-    [41, 9],
-    [59, 9],
-    [77, 13],
+    [23, 14],
+    [41, 11],
+    [59, 11],
+    [77, 14],
     [90, 35],
     [90, 66],
   ],
   9: [
     [10, 68],
     [10, 39],
-    [18, 16],
-    [34, 9],
-    [50, 8],
-    [66, 9],
-    [82, 16],
+    [18, 17],
+    [34, 11],
+    [50, 10],
+    [66, 11],
+    [82, 17],
     [90, 39],
     [90, 68],
   ],
 };
 
-/**
- * Orders opponents clockwise starting from the player sitting at bottom (6 o'clock)
- * and assigns balanced oval poker table seat coordinates.
- */
 export function getOrderedOpponentsWithSeats(
   players: PublicPlayer[],
   myId: string
@@ -101,7 +94,6 @@ export function getOrderedOpponentsWithSeats(
     SEAT_LAYOUTS[count] ??
     ordered.map((_, idx) => {
       const t = count === 1 ? 0.5 : idx / (count - 1);
-      // Sweep from 195 deg (lower-left) over 270 deg (top) to 345 deg (lower-right)
       const angle = ((195 + t * 150) * Math.PI) / 180;
       const x = 50 + 40 * Math.cos(angle);
       const y = 52 + 41 * Math.sin(angle);
@@ -125,8 +117,8 @@ interface OpponentStripProps {
 }
 
 /**
- * Renders opponents physically seated around the oval VIP Poker Table rim
- * (Left, Top-Left, Top, Top-Right, Right) facing the center emerald felt.
+ * Oval Poker Table Seats with unmistakable active-turn spotlight,
+ * bouncing "ตานี้!" pointer pill, and dimmed inactive seats for instant readability.
  */
 export const OpponentStrip: React.FC<OpponentStripProps> = ({
   players,
@@ -152,64 +144,80 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               left: `${left}%`,
               top: `${top}%`,
             }}
-            className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center select-none"
+            className={[
+              'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center select-none transition-all duration-300',
+              isTurn ? 'z-30 scale-110' : p.alive ? 'z-20 opacity-80' : 'z-10 opacity-65',
+            ].join(' ')}
           >
+            {/* Golden Spotlight Glow Behind Active Turn Seat */}
+            {isTurn && (
+              <div className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.45)_0%,rgba(212,175,55,0.16)_50%,transparent_75%)] blur-sm" />
+            )}
+
+            {/* Bouncing "⚡ ตานี้!" Pointer Badge Directly Above Active Opponent */}
+            {isTurn && (
+              <div className="mb-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1A110B] text-[9.5px] sm:text-[10.5px] font-black shadow-[0_0_16px_rgba(251,191,36,0.9)] border border-white flex items-center gap-0.5 animate-bounce whitespace-nowrap relative z-30">
+                <Zap className="w-2.5 h-2.5 fill-current" />
+                กำลังเล่น!
+              </div>
+            )}
+
             {/* Seat Pod */}
             <div className="relative flex flex-col items-center">
-              {/* Avatar Medallion + Turn Gold Halo */}
               <div className="relative">
+                {/* Rotating / Pulsing Outer Turn Ring */}
+                {isTurn && (
+                  <span className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-amber-300 animate-ping opacity-60" />
+                )}
+
                 <div
                   className={[
-                    `rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center shadow-xl border-2 transition-all`,
+                    `rounded-full bg-gradient-to-br ${av.gradient} flex items-center justify-center shadow-xl border-2 transition-all relative z-10`,
                     crowded
                       ? 'w-9 h-9 sm:w-11 sm:h-11 text-base sm:text-xl'
-                      : 'w-11 h-11 sm:w-13 sm:h-13 text-xl sm:text-2xl',
+                      : 'w-11 h-11 sm:w-14 sm:h-14 text-xl sm:text-2xl',
                     isTurn
-                      ? 'border-[#FFF0B3] scale-110 animate-gold-halo'
+                      ? 'border-white ring-4 ring-amber-400/80 animate-gold-halo'
                       : !p.alive
-                        ? 'border-red-900 grayscale opacity-60'
-                        : 'border-[#D4AF37]/80',
+                        ? 'border-red-900 grayscale'
+                        : 'border-[#D4AF37]/65',
                   ].join(' ')}
                 >
                   {av.emoji}
                 </div>
 
-                {/* Host Crown */}
                 {p.isHost && (
                   <span
                     title="Host"
-                    className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-[#241208] border border-[#D4AF37] flex items-center justify-center shadow"
+                    className="absolute -top-1 -left-1 z-20 w-4 h-4 rounded-full bg-[#241208] border border-[#D4AF37] flex items-center justify-center shadow"
                   >
                     <Crown className="w-2.5 h-2.5 text-[#F5D76E]" />
                   </span>
                 )}
 
-                {/* Bot Badge */}
                 {p.isBot && (
                   <span
                     title="AI CEO"
-                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-violet-950 border border-violet-400 flex items-center justify-center shadow"
+                    className="absolute -top-1 -right-1 z-20 w-4 h-4 rounded-full bg-violet-950 border border-violet-400 flex items-center justify-center shadow"
                   >
                     <Bot className="w-2.5 h-2.5 text-violet-200" />
                   </span>
                 )}
 
-                {/* 10฿ Tycoon Shield Golden Poker Chip */}
                 {p.alive && p.hasTycoonShield && (
                   <span
                     title="กองทุนเจ้าสัว 10 เหรียญ (โล่กันล้มละลาย)"
-                    className="absolute -bottom-1 -right-2 inline-flex items-center gap-0.5 text-[8.5px] font-black px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] border border-[#FFF0B3] shadow-md"
+                    className="absolute -bottom-1 -right-2 z-20 inline-flex items-center gap-0.5 text-[8.5px] font-black px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] border border-[#FFF0B3] shadow-md"
                   >
                     <Shield className="w-2.5 h-2.5 fill-current" />
                     10฿
                   </span>
                 )}
 
-                {/* Disconnect Icon */}
                 {!p.connected && !p.isBot && p.alive && (
                   <span
                     title="หลุดการเชื่อมต่อ"
-                    className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-rose-950 border border-rose-400 flex items-center justify-center text-rose-300"
+                    className="absolute -bottom-1 -left-1 z-20 w-4 h-4 rounded-full bg-rose-950 border border-rose-400 flex items-center justify-center text-rose-300"
                   >
                     <WifiOff className="w-2.5 h-2.5" />
                   </span>
@@ -219,17 +227,17 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               {/* Nameplate Pill */}
               <div
                 className={[
-                  '-mt-1.5 px-2 py-0.5 rounded-full border text-center shadow-lg backdrop-blur-sm relative z-10',
-                  crowded ? 'max-w-[78px] sm:max-w-[106px]' : 'max-w-[96px] sm:max-w-[122px]',
+                  '-mt-1.5 px-2.5 py-0.5 rounded-full border text-center shadow-lg backdrop-blur-sm relative z-20',
+                  crowded ? 'max-w-[82px] sm:max-w-[112px]' : 'max-w-[104px] sm:max-w-[132px]',
                   isTurn
-                    ? 'bg-[#381A0C]/95 border-[#F5D76E] text-[#FFF0B3]'
+                    ? 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 border-white text-[#1A110B] shadow-amber-500/50'
                     : !p.alive
                       ? 'bg-[#170907]/90 border-red-900/70 text-stone-500'
-                      : 'bg-[#1A0D07]/90 border-[#D4AF37]/55 text-[#F6EFE2]',
+                      : 'bg-[#1A0D07]/90 border-[#D4AF37]/50 text-[#F6EFE2]',
                 ].join(' ')}
               >
                 <div
-                  className={`text-[10px] sm:text-[11px] font-bold truncate leading-tight ${
+                  className={`text-[10px] sm:text-[11px] font-extrabold truncate leading-tight ${
                     !p.alive ? 'line-through' : ''
                   }`}
                 >
@@ -237,7 +245,7 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                 </div>
               </div>
 
-              {/* Miniature Fanned Card Backs Under Nameplate */}
+              {/* Miniature Fanned Card Backs */}
               {p.alive ? (
                 <div className="flex items-center gap-1 mt-0.5">
                   {miniFanCount > 0 && (
@@ -256,7 +264,13 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                       })}
                     </div>
                   )}
-                  <span className="text-[9.5px] font-extrabold text-[#F5D76E] bg-[#160B06]/90 px-1.5 py-0.5 rounded border border-[#D4AF37]/45 leading-none shadow">
+                  <span
+                    className={`text-[9.5px] font-extrabold px-1.5 py-0.5 rounded border leading-none shadow ${
+                      isTurn
+                        ? 'bg-amber-400 text-[#1A110B] border-white'
+                        : 'bg-[#160B06]/90 text-[#F5D76E] border-[#D4AF37]/45'
+                    }`}
+                  >
                     {p.handCount}
                   </span>
                 </div>
@@ -266,7 +280,6 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                 </div>
               )}
 
-              {/* Host Force Eliminate button if player disconnected mid-game */}
               {amIHost && p.alive && !p.connected && !p.isBot && (
                 <button
                   type="button"
