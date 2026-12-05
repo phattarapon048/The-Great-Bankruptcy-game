@@ -70,7 +70,7 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
                 ตั้งค่าเสียง & เพลงพื้นหลัง
               </h2>
               <p className="text-[11px] text-[#E8D5A8]/75">
-                ปรับความดังแยกเพลง / เอฟเฟกต์ และเลือกเพลง 4 สไตล์
+                ปรับความดังแยกเพลง / เอฟเฟกต์ และเลือกเพลงประจำทั้ง 6 ธีม
               </p>
             </div>
           </div>
@@ -207,8 +207,19 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
                       {track.emoji}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="font-extrabold text-sm leading-tight">
-                        {track.name}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-extrabold text-sm leading-tight">
+                          {track.name}
+                        </span>
+                        <span
+                          className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${
+                            active
+                              ? 'bg-[#241207] text-[#F5D76E]'
+                              : 'bg-black/40 text-[#E8D5A8]/80'
+                          }`}
+                        >
+                          {track.themeLabel}
+                        </span>
                       </div>
                       <div
                         className={`text-[11px] mt-0.5 leading-snug ${

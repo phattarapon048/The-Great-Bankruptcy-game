@@ -2,15 +2,18 @@ const SETTINGS_KEY = 'tgb_audio_settings_v2';
 
 export type BgmTrackId =
   | 'speakeasy_jazz'
-  | 'midnight_noir'
   | 'high_roller'
-  | 'tycoon_waltz';
+  | 'tycoon_waltz'
+  | 'cyber_synth'
+  | 'sakura_koto'
+  | 'christmas_bells';
 
 export interface BgmTrackDef {
   id: BgmTrackId;
   emoji: string;
   name: string;
   subtitle: string;
+  themeLabel: string;
   bpm: number;
 }
 
@@ -20,37 +23,55 @@ export const BGM_TRACKS: BgmTrackDef[] = [
     emoji: '🎷',
     name: '1920s Speakeasy Jazz',
     subtitle: 'แจ๊สบาร์ลับนุ่มๆ เบสเดินจังหวะ + เปียโน Rhodes',
+    themeLabel: 'ประจำธีม Wall Street VIP',
     bpm: 96,
-  },
-  {
-    id: 'midnight_noir',
-    emoji: '🕵️',
-    name: 'Midnight Wall Street Noir',
-    subtitle: 'โทนลึกลับสายดาร์ก คอร์ดไมเนอร์หม่นๆ ฟีลหักหลังในห้องลับ',
-    bpm: 80,
   },
   {
     id: 'high_roller',
     emoji: '🎰',
     name: 'High Roller Bossa Lounge',
-    subtitle: 'จังหวะบอสซาโนวาคึกคัก สดใส ฟีลคาสิโน VIP',
+    subtitle: 'บอสซาโนวาคึกคัก สดใส ฟีลคาสิโนมาเก๊า/โมนาโก',
+    themeLabel: 'ประจำธีม Crimson Royale',
     bpm: 112,
   },
   {
     id: 'tycoon_waltz',
     emoji: '🥂',
     name: 'Tycoon Champagne Waltz',
-    subtitle: 'วอลทซ์ 3/4 หรูหรา กรุ๊งกริ๊งสไตล์งานเลี้ยงเจ้าสัว',
+    subtitle: 'วอลทซ์ 3/4 หรูหรา เสียงกระดิ่งแชมเปญสไตล์เจ้าสัว',
+    themeLabel: 'ประจำธีม Obsidian Marble',
     bpm: 104,
+  },
+  {
+    id: 'cyber_synth',
+    emoji: '⚡',
+    name: 'Neon Stock Synthwave',
+    subtitle: 'ซินธ์เวฟเบสพัลส์ไซเบอร์พังก์ + อาร์เปจจิโอนีออนปี 2099',
+    themeLabel: 'ประจำธีม Cyberpunk 2099',
+    bpm: 116,
+  },
+  {
+    id: 'sakura_koto',
+    emoji: '🌸',
+    name: 'Midnight Tokyo Koto Lo-Fi',
+    subtitle: 'เสียงพิณโคโตะสเกลญี่ปุ่นนุ่มลึก + บีตโลไฟบ่อนลับโตเกียว',
+    themeLabel: 'ประจำธีม Sakura Yakuza',
+    bpm: 84,
+  },
+  {
+    id: 'christmas_bells',
+    emoji: '🎄',
+    name: 'Christmas Sleigh Bells Jazz',
+    subtitle: 'แจ๊สคริสต์มาสอบอุ่น + เสียงกระดิ่งเลื่อนและระฆังทอง',
+    themeLabel: 'ประจำธีม Christmas Gala',
+    bpm: 108,
   },
 ];
 
 export interface AudioSettings {
   bgmEnabled: boolean;
   sfxEnabled: boolean;
-  /** 0.0 to 1.0 */
   bgmVolume: number;
-  /** 0.0 to 1.0 */
   sfxVolume: number;
   trackId: BgmTrackId;
 }
@@ -64,7 +85,7 @@ const DEFAULT_SETTINGS: AudioSettings = {
 };
 
 /**
- * Web Audio API Sound FX + 4-Track Procedural Wall Street Lounge BGM Engine.
+ * Web Audio API Sound FX + 6-Track Theme-Matched Procedural BGM Engine.
  */
 class SoundManager {
   private ctx: AudioContext | null = null;
@@ -175,13 +196,19 @@ class SoundManager {
     this.saveSettings();
   }
 
-  public setTrack(trackId: BgmTrackId): void {
+  /**
+   * Switches active BGM track. If `respectMute` is true (e.g. auto-switched by theme),
+   * does not force-unmute if the user explicitly turned BGM off.
+   */
+  public setTrack(trackId: BgmTrackId, respectMute = false): void {
     if (!BGM_TRACKS.some((t) => t.id === trackId)) return;
     const changed = this.settings.trackId !== trackId;
     this.settings.trackId = trackId;
-    this.settings.bgmEnabled = true;
+    if (!respectMute) {
+      this.settings.bgmEnabled = true;
+    }
     this.saveSettings();
-    if (changed || !this.bgmTimer) {
+    if (this.settings.bgmEnabled && (changed || !this.bgmTimer)) {
       this.stopBgm();
       this.bgmStep = 0;
       this.startBgm();
@@ -256,8 +283,8 @@ class SoundManager {
 
     if (this.bgmTimer) return;
 
-    const track = BGM_TRACKS.find((t) => t.id === this.settings.trackId) ?? BGM_TRACKS[0];
-    // Eighth-note step interval derived from track BPM
+    const track =
+      BGM_TRACKS.find((t) => t.id === this.settings.trackId) ?? BGM_TRACKS[0];
     const stepMs = Math.round((60 / track.bpm / 2) * 1000);
 
     this.bgmTimer = setInterval(() => {
@@ -278,14 +305,20 @@ class SoundManager {
         case 'speakeasy_jazz':
           this.stepSpeakeasyJazz(this.ctx, this.bgmGain, stepIdx);
           break;
-        case 'midnight_noir':
-          this.stepMidnightNoir(this.ctx, this.bgmGain, stepIdx);
-          break;
         case 'high_roller':
           this.stepHighRollerBossa(this.ctx, this.bgmGain, stepIdx);
           break;
         case 'tycoon_waltz':
           this.stepTycoonWaltz(this.ctx, this.bgmGain, stepIdx);
+          break;
+        case 'cyber_synth':
+          this.stepCyberSynth(this.ctx, this.bgmGain, stepIdx);
+          break;
+        case 'sakura_koto':
+          this.stepSakuraKoto(this.ctx, this.bgmGain, stepIdx);
+          break;
+        case 'christmas_bells':
+          this.stepChristmasBells(this.ctx, this.bgmGain, stepIdx);
           break;
       }
     }, stepMs);
@@ -299,15 +332,14 @@ class SoundManager {
     this.updateBgmGain();
   }
 
-  // Track 1: 1920s Speakeasy Jazz (ii9 - V13 - Imaj9 - VI7alt)
+  // Track 1: 1920s Speakeasy Jazz (Wall Street VIP)
   private stepSpeakeasyJazz(
     ctx: AudioContext,
     dest: AudioNode,
     globalStep: number
   ): void {
     const step = globalStep % 32;
-    const swing = step % 2 === 1 ? 0.042 : 0;
-    const t = ctx.currentTime + swing;
+    const t = ctx.currentTime + (step % 2 === 1 ? 0.042 : 0);
 
     const bass = [
       73.42, 0, 87.31, 0, 98.0, 0, 103.83, 0,
@@ -350,49 +382,7 @@ class SoundManager {
     }
   }
 
-  // Track 2: Midnight Wall Street Noir (Cm9 - Abmaj7 - Fm9 - G7#5)
-  private stepMidnightNoir(
-    ctx: AudioContext,
-    dest: AudioNode,
-    globalStep: number
-  ): void {
-    const step = globalStep % 32;
-    const t = ctx.currentTime + (step % 2 === 1 ? 0.03 : 0);
-
-    const bass = [
-      65.41, 0, 0, 77.78, 98.0, 0, 0, 0,
-      51.91, 0, 0, 65.41, 77.78, 0, 0, 0,
-      87.31, 0, 0, 77.78, 65.41, 0, 0, 0,
-      98.0, 0, 92.5, 0, 87.31, 0, 73.42, 0,
-    ];
-    const chords: Record<number, number[]> = {
-      0: [261.63, 311.13, 392.0, 466.16, 587.33], // Cm9
-      8: [207.65, 261.63, 311.13, 392.0], // Abmaj7
-      16: [174.61, 207.65, 261.63, 311.13, 392.0], // Fm9
-      24: [196.0, 246.94, 311.13, 349.23], // G7#5
-    };
-    const noirBell: Record<number, number> = {
-      4: 587.33,
-      6: 523.25,
-      12: 466.16,
-      20: 392.0,
-      26: 466.16,
-      28: 493.88,
-    };
-
-    if (bass[step]) this.playBassNote(ctx, dest, bass[step], t, 0.85);
-    if (step % 4 === 0) this.playBrushHat(ctx, dest, t, 0.035);
-    if (chords[step]) {
-      chords[step].forEach((f, i) =>
-        this.playWarmKey(ctx, dest, f, t + i * 0.025, 1.4, 0.028, 'sine')
-      );
-    }
-    if (noirBell[step]) {
-      this.playWarmKey(ctx, dest, noirBell[step], t, 0.9, 0.032, 'triangle');
-    }
-  }
-
-  // Track 3: High Roller Bossa Lounge (Fmaj9 - G13 - Em7 - A7b13)
+  // Track 2: High Roller Bossa Lounge (Crimson Royale)
   private stepHighRollerBossa(
     ctx: AudioContext,
     dest: AudioNode,
@@ -401,25 +391,22 @@ class SoundManager {
     const step = globalStep % 32;
     const t = ctx.currentTime;
 
-    // Classic Bossa bass groove (1, & of 2, 3, & of 4)
     const bass = [
       87.31, 0, 0, 130.81, 87.31, 0, 0, 130.81,
       98.0, 0, 0, 146.83, 98.0, 0, 0, 146.83,
       82.41, 0, 0, 123.47, 82.41, 0, 0, 123.47,
       110.0, 0, 0, 82.41, 110.0, 0, 98.0, 0,
     ];
-    // Clave syncopated chord stabs
     const bossaHits = new Set([0, 3, 6, 10, 12, 16, 19, 22, 26, 28]);
     const barChords: number[][] = [
-      [349.23, 440.0, 523.25, 659.25], // Fmaj7
-      [293.66, 392.0, 493.88, 659.25], // G13
-      [329.63, 392.0, 493.88, 587.33], // Em7
-      [277.18, 392.0, 440.0, 523.25], // A7#9
+      [349.23, 440.0, 523.25, 659.25],
+      [293.66, 392.0, 493.88, 659.25],
+      [329.63, 392.0, 493.88, 587.33],
+      [277.18, 392.0, 440.0, 523.25],
     ];
     const bar = Math.floor(step / 8);
 
     if (bass[step]) this.playBassNote(ctx, dest, bass[step], t, 0.42);
-    // Crisp bossa shaker every eighth
     this.playBrushHat(ctx, dest, t, step % 2 === 0 ? 0.045 : 0.022);
     if (bossaHits.has(step)) {
       barChords[bar].forEach((f, i) =>
@@ -428,7 +415,7 @@ class SoundManager {
     }
   }
 
-  // Track 4: Tycoon Champagne Waltz (3/4 Time — 24 eighth steps = 4 bars of 6)
+  // Track 3: Tycoon Champagne Waltz 3/4 (Obsidian Marble)
   private stepTycoonWaltz(
     ctx: AudioContext,
     dest: AudioNode,
@@ -436,15 +423,15 @@ class SoundManager {
   ): void {
     const step = globalStep % 24;
     const bar = Math.floor(step / 6);
-    const beatInBar = step % 6; // 0 = Beat 1 (oom), 2 = Beat 2 (pah), 4 = Beat 3 (pah)
+    const beatInBar = step % 6;
     const t = ctx.currentTime;
 
-    const barRoots = [130.81, 110.0, 87.31, 98.0]; // C - Am - F - G7
+    const barRoots = [130.81, 110.0, 87.31, 98.0];
     const barChords: number[][] = [
-      [261.63, 329.63, 392.0, 493.88], // Cmaj7
-      [220.0, 261.63, 329.63, 392.0], // Am7
-      [261.63, 349.23, 440.0, 523.25], // Fmaj7
-      [246.94, 349.23, 392.0, 493.88], // G7
+      [261.63, 329.63, 392.0, 493.88],
+      [220.0, 261.63, 329.63, 392.0],
+      [261.63, 349.23, 440.0, 523.25],
+      [246.94, 349.23, 392.0, 493.88],
     ];
     const waltzChimes: Record<number, number> = {
       0: 659.25,
@@ -461,9 +448,7 @@ class SoundManager {
       22: 587.33,
     };
 
-    if (beatInBar === 0) {
-      this.playBassNote(ctx, dest, barRoots[bar], t, 0.55);
-    }
+    if (beatInBar === 0) this.playBassNote(ctx, dest, barRoots[bar], t, 0.55);
     if (beatInBar === 2 || beatInBar === 4) {
       barChords[bar].forEach((f, i) =>
         this.playWarmKey(ctx, dest, f, t + i * 0.01, 0.36, 0.032, 'sine')
@@ -472,6 +457,134 @@ class SoundManager {
     }
     if (waltzChimes[step]) {
       this.playWarmKey(ctx, dest, waltzChimes[step], t, 0.55, 0.026, 'sine');
+    }
+  }
+
+  // Track 4: Neon Stock Synthwave (Cyberpunk 2099 — Am - F - C - G)
+  private stepCyberSynth(
+    ctx: AudioContext,
+    dest: AudioNode,
+    globalStep: number
+  ): void {
+    const step = globalStep % 32;
+    const bar = Math.floor(step / 8);
+    const t = ctx.currentTime;
+
+    const barBass = [55.0, 43.65, 65.41, 49.0]; // A1, F1, C2, G1
+    const arpPatterns: number[][] = [
+      [220.0, 261.63, 329.63, 440.0, 329.63, 261.63, 329.63, 493.88], // Am9
+      [174.61, 220.0, 261.63, 349.23, 261.63, 220.0, 261.63, 329.63], // Fmaj7
+      [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 392.0, 493.88], // Cmaj7
+      [196.0, 246.94, 293.66, 392.0, 293.66, 246.94, 293.66, 440.0], // G6
+    ];
+
+    // Driving 8th-note pulsing synth bass
+    this.playSynthBass(ctx, dest, barBass[bar] * (step % 2 === 1 ? 2 : 1), t);
+
+    // Shimmering neon arpeggio
+    const arpFreq = arpPatterns[bar][step % 8];
+    this.playWarmKey(ctx, dest, arpFreq, t, 0.24, 0.036, 'sawtooth', 1200);
+
+    // Retro electronic snare/hat on 2 & 4
+    if (step % 4 === 2) {
+      this.playBrushHat(ctx, dest, t, 0.07);
+    }
+  }
+
+  // Track 5: Midnight Tokyo Koto Lo-Fi (Sakura Yakuza — Japanese In-sen pentatonic D-Eb-G-A-C)
+  private stepSakuraKoto(
+    ctx: AudioContext,
+    dest: AudioNode,
+    globalStep: number
+  ): void {
+    const step = globalStep % 32;
+    const t = ctx.currentTime;
+
+    const subBass: Record<number, number> = {
+      0: 73.42, // D2
+      8: 77.78, // Eb2
+      16: 65.41, // C2
+      24: 55.0, // A1
+    };
+    const kotoMelody: Record<number, number> = {
+      0: 587.33, // D5
+      3: 622.25, // Eb5
+      6: 587.33, // D5
+      8: 440.0, // A4
+      11: 392.0, // G4
+      14: 311.13, // Eb4
+      16: 293.66, // D4
+      18: 392.0, // G4
+      20: 440.0, // A4
+      22: 523.25, // C5
+      24: 587.33, // D5
+      27: 523.25, // C5
+      30: 440.0, // A4
+    };
+
+    if (subBass[step]) {
+      this.playBassNote(ctx, dest, subBass[step], t, 1.4);
+    }
+    if (kotoMelody[step]) {
+      this.playKotoPluck(ctx, dest, kotoMelody[step], t);
+    }
+    // Gentle wooden clack / lo-fi hat
+    if (step % 4 === 2) {
+      this.playBrushHat(ctx, dest, t, 0.032);
+    }
+  }
+
+  // Track 6: Christmas Sleigh Bells Jazz (Christmas VIP Gala)
+  private stepChristmasBells(
+    ctx: AudioContext,
+    dest: AudioNode,
+    globalStep: number
+  ): void {
+    const step = globalStep % 32;
+    const t = ctx.currentTime + (step % 2 === 1 ? 0.025 : 0);
+
+    const bass = [
+      130.81, 0, 98.0, 0, 130.81, 0, 110.0, 0,
+      110.0, 0, 82.41, 0, 110.0, 0, 98.0, 0,
+      87.31, 0, 130.81, 0, 87.31, 0, 73.42, 0,
+      98.0, 0, 146.83, 0, 123.47, 0, 98.0, 0,
+    ];
+    const chords: Record<number, number[]> = {
+      0: [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      8: [220.0, 261.63, 329.63, 392.0], // Am7
+      16: [293.66, 349.23, 440.0, 523.25], // Dm7
+      24: [246.94, 293.66, 392.0, 440.0], // G9
+    };
+    // Sparkling festive glockenspiel holiday motif
+    const bells: Record<number, number> = {
+      0: 659.25, // E5
+      2: 659.25, // E5
+      4: 659.25, // E5
+      8: 659.25, // E5
+      10: 783.99, // G5
+      12: 523.25, // C5
+      14: 587.33, // D5
+      16: 659.25, // E5
+      20: 698.46, // F5
+      22: 698.46, // F5
+      24: 659.25, // E5
+      26: 587.33, // D5
+      28: 783.99, // G5
+      30: 587.33, // D5
+    };
+
+    if (bass[step]) this.playBassNote(ctx, dest, bass[step], t, 0.45);
+    if (chords[step]) {
+      chords[step].forEach((f, i) =>
+        this.playWarmKey(ctx, dest, f, t + i * 0.012, 0.9, 0.032, 'sine')
+      );
+    }
+    if (bells[step]) {
+      this.playBellChime(ctx, dest, bells[step], t);
+    }
+    // Crisp festive sleigh bells shimmer on every quarter beat!
+    if (step % 2 === 0) {
+      this.playSleighBell(ctx, dest, t, step % 4 === 2 ? 0.065 : 0.038);
     }
   }
 
@@ -504,6 +617,126 @@ class SoundManager {
     osc.stop(startTime + duration + 0.04);
   }
 
+  private playSynthBass(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    startTime: number
+  ): void {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(620, startTime);
+    filter.frequency.exponentialRampToValueAtTime(180, startTime + 0.22);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(0.16, startTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.24);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+
+    osc.start(startTime);
+    osc.stop(startTime + 0.26);
+  }
+
+  private playKotoPluck(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    startTime: number
+  ): void {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    // Subtle Japanese string bend on attack
+    osc.frequency.setValueAtTime(freq * 0.985, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.035);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2600, startTime);
+    filter.frequency.exponentialRampToValueAtTime(600, startTime + 0.65);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(0.13, startTime + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.72);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+
+    osc.start(startTime);
+    osc.stop(startTime + 0.76);
+  }
+
+  private playBellChime(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    startTime: number
+  ): void {
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2, startTime);
+
+    const overGain = ctx.createGain();
+    overGain.gain.setValueAtTime(0.22, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(0.075, startTime + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.55);
+
+    osc.connect(gain);
+    overtone.connect(overGain);
+    overGain.connect(gain);
+    gain.connect(dest);
+
+    osc.start(startTime);
+    overtone.start(startTime);
+    osc.stop(startTime + 0.6);
+    overtone.stop(startTime + 0.6);
+  }
+
+  private playSleighBell(
+    ctx: AudioContext,
+    dest: AudioNode,
+    startTime: number,
+    volume: number
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(8400, startTime);
+    bp.Q.setValueAtTime(4.5, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
+
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(dest);
+
+    src.start(startTime);
+    src.stop(startTime + 0.12);
+  }
+
   private playWarmKey(
     ctx: AudioContext,
     dest: AudioNode,
@@ -511,7 +744,8 @@ class SoundManager {
     startTime: number,
     duration: number,
     volume: number,
-    wave: OscillatorType
+    wave: OscillatorType,
+    cutoff = 1450
   ): void {
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
@@ -521,7 +755,7 @@ class SoundManager {
     osc.frequency.setValueAtTime(freq, startTime);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1450, startTime);
+    filter.frequency.setValueAtTime(cutoff, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
     gain.gain.linearRampToValueAtTime(volume, startTime + 0.022);

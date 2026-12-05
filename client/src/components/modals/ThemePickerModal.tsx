@@ -29,10 +29,10 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
             </div>
             <div>
               <h2 className="font-extrabold text-base sm:text-lg text-[#FFF0B3] leading-tight">
-                เปลี่ยนธีมโต๊ะ & หลังการ์ด ({TABLE_THEMES.length} ธีม)
+                เปลี่ยนธีมโต๊ะ + ของตกแต่ง & เพลงประจำธีม ({TABLE_THEMES.length} ธีม)
               </h2>
               <p className="text-[11px] text-[#E8D5A8]/75">
-                เปลี่ยนได้ทันทีแบบส่วนตัว (จำค่าไว้ให้ในเครื่อง ไม่รบกวนหน้าจอเพื่อน)
+                เปลี่ยนโต๊ะ หลังการ์ด ของตกแต่ง และเพลงพื้นหลังเข้าชุดกันทันที!
               </p>
             </div>
           </div>
@@ -94,22 +94,8 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
                     <p className="text-[11px] text-[#E8D5A8]/80 mt-1 leading-snug">
                       {t.subtitle}
                     </p>
-                    <div className="flex items-center gap-1.5 mt-2">
-                      <span
-                        className="w-4 h-4 rounded-full border border-white/40"
-                        style={{ background: t.feltSwatch }}
-                        title="พื้นโต๊ะ"
-                      />
-                      <span
-                        className="w-4 h-4 rounded-full border border-white/40"
-                        style={{ backgroundColor: t.railSwatch }}
-                        title="ขอบโต๊ะ"
-                      />
-                      <span
-                        className="w-4 h-4 rounded-full border border-white/40"
-                        style={{ backgroundColor: t.accentSwatch }}
-                        title="สีเน้น"
-                      />
+                    <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/40 border border-[#D4AF37]/30 text-[10px] font-bold text-[#F5D76E]">
+                      {t.trackLabel}
                     </div>
                   </div>
 

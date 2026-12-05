@@ -21,6 +21,7 @@ import { CARD_DEFINITIONS, TARGETED_SKILL_TYPES } from '../../../shared/cards';
 import { sound } from '../sound';
 import { OpponentStrip } from './OpponentStrip';
 import { CenterTable } from './CenterTable';
+import { TableDecorations } from './TableDecorations';
 import {
   DraggingCardInfo,
   PlayerHand,
@@ -328,6 +329,9 @@ export const GameTable: React.FC<GameTableProps> = ({
         >
           {/* Overhead Chandelier Spotlight Cone */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_62%_100%_at_50%_0%,rgba(245,215,110,0.16),transparent_75%)]" />
+
+          {/* Bespoke Theme-Specific Tabletop Decorations, Props & Ambient Particles */}
+          <TableDecorations />
 
           {/* Glowing Drop-Zone Beacon Overlay When Dragging a Card Over the Table */}
           {dragInfo && (
