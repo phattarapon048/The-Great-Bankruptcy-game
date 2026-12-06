@@ -126,6 +126,7 @@ interface OpponentStripProps {
   amIHost: boolean;
   actionWindow?: ActionWindowPublicState | null;
   targetMode?: DirectTargetMode | null;
+  onInspectPlayer?: (player: PublicPlayer) => void;
   onEliminateDisconnected: (targetId: string) => void;
 }
 
@@ -143,6 +144,7 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
   amIHost,
   actionWindow,
   targetMode,
+  onInspectPlayer,
   onEliminateDisconnected,
 }) => {
   const { theme } = useTheme();
@@ -473,8 +475,15 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
             onClick={() => {
               if (isTargetable && targetMode) {
                 targetMode.onSelectTarget(p.id);
+              } else if (!targetMode && onInspectPlayer) {
+                onInspectPlayer(p);
               }
             }}
+            title={
+              isTargetable
+                ? `เลือก ${p.name} เป็นเป้าหมาย`
+                : `แตะเพื่อดูสกิลของ ${p.name} (${av.title})`
+            }
             className={[
               'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center select-none transition-all duration-300',
               isTargetable
@@ -482,10 +491,10 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                 : targetMode
                   ? 'z-10 opacity-30 pointer-events-none'
                   : isTurn
-                    ? 'z-30 scale-110'
+                    ? 'z-30 scale-110 cursor-pointer hover:scale-115'
                     : p.alive
-                      ? 'z-20 opacity-85'
-                      : 'z-10 opacity-60',
+                      ? 'z-20 opacity-90 cursor-pointer hover:scale-108 hover:opacity-100'
+                      : 'z-10 opacity-60 cursor-pointer hover:opacity-85',
             ].join(' ')}
           >
             {/* Golden Spotlight Glow Behind Active Turn Seat */}
@@ -669,7 +678,10 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
               {amIHost && p.alive && !p.connected && !p.isBot && (
                 <button
                   type="button"
-                  onClick={() => onEliminateDisconnected(p.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEliminateDisconnected(p.id);
+                  }}
                   className="mt-1 px-1.5 py-0.5 rounded-md bg-rose-700/90 hover:bg-rose-600 border border-rose-300 text-[9px] font-bold text-white flex items-center gap-0.5 shadow"
                 >
                   <UserX className="w-2.5 h-2.5" />

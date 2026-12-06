@@ -6,15 +6,19 @@ import {
   Flame,
   Hand,
   Layers,
+  Newspaper,
   ShieldAlert,
+  Sparkles,
   Square,
   Store,
+  Users,
   Volume2,
   X,
   XCircle,
   Zap,
 } from 'lucide-react';
 import { BLACK_MARKET_DEALS, CARD_DEFINITIONS } from '../../../../shared/cards';
+import { CEO_AVATARS } from '../../../../shared/avatars';
 import { CardTier, CardType } from '../../../../shared/types';
 import { sound } from '../../sound';
 import { CardArt } from '../CardArt';
@@ -79,7 +83,7 @@ interface SpeechQueueItem {
 
 export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
   // Skills & Cards Tab FIRST as requested!
-  const [tab, setTab] = useState<'CARDS' | 'QUICK' | 'MARKET'>('CARDS');
+  const [tab, setTab] = useState<'CARDS' | 'CEO' | 'QUICK' | 'MARKET'>('CARDS');
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [readingAll, setReadingAll] = useState<boolean>(false);
@@ -100,7 +104,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
   }, []);
 
   // Stop speech cleanly when switching tabs
-  const switchTab = (nextTab: 'CARDS' | 'QUICK' | 'MARKET') => {
+  const switchTab = (nextTab: 'CARDS' | 'CEO' | 'QUICK' | 'MARKET') => {
     stopSpeech();
     setTab(nextTab);
   };
@@ -140,6 +144,13 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
         }
       }
       return items;
+    }
+
+    if (tab === 'CEO') {
+      return CEO_AVATARS.map((av) => ({
+        id: `ceo_${av.id}`,
+        text: `ซีอีโอ ${av.title} สกิล ${av.skillName} ${av.skillSummary}`,
+      }));
     }
 
     if (tab === 'QUICK') {
@@ -270,8 +281,8 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
           </div>
         </div>
 
-        {/* Navigation Tabs: CARDS / SKILLS FIRST! */}
-        <div className="grid grid-cols-3 gap-2 px-4 py-3 border-b border-[#D4AF37]/25 bg-[#1C0E08]">
+        {/* Navigation Tabs: CARDS / SKILLS FIRST + CEO SKILLS! */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 py-3 border-b border-[#D4AF37]/25 bg-[#1C0E08]">
           <button
             type="button"
             onClick={() => switchTab('CARDS')}
@@ -281,8 +292,20 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
                 : 'bg-[#29140C] text-[#E8D5A8] hover:bg-[#381B10]'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            สกิล & การ์ด (17)
+            <Layers className="w-4 h-4 shrink-0" />
+            การ์ด (17)
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab('CEO')}
+            className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+              tab === 'CEO'
+                ? 'bg-gradient-to-r from-[#D4AF37] to-[#F5D76E] text-[#1A110B] shadow'
+                : 'bg-[#29140C] text-[#E8D5A8] hover:bg-[#381B10]'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            สกิล CEO (10)
           </button>
           <button
             type="button"
@@ -293,7 +316,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
                 : 'bg-[#29140C] text-[#E8D5A8] hover:bg-[#381B10]'
             }`}
           >
-            <Zap className="w-4 h-4" />
+            <Zap className="w-4 h-4 shrink-0" />
             กติกา 30 วิ
           </button>
           <button
@@ -305,7 +328,7 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
                 : 'bg-[#29140C] text-[#E8D5A8] hover:bg-[#381B10]'
             }`}
           >
-            <Store className="w-4 h-4" />
+            <Store className="w-4 h-4 shrink-0" />
             ตลาดมืด
           </button>
         </div>
@@ -413,7 +436,106 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
             </div>
           )}
 
-          {/* TAB 2: QUICK START 30-SECOND GUIDE WITH SPEAKER BUTTONS */}
+          {/* TAB 2: ALL 10 CEO CHARACTER SKILLS WITH SPEAKER BUTTONS */}
+          {tab === 'CEO' && (
+            <div className="space-y-3.5">
+              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-[#D4AF37]/45 text-xs text-[#FFF0B3] space-y-1">
+                <div className="font-extrabold flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#F5D76E]" />
+                  ระบบสกิลประจำตัว CEO (เปิด/ปิดได้ที่ห้องรอ)
+                </div>
+                <p className="text-[#E8D5A8]/90 leading-relaxed">
+                  • <strong>โหมดเลือกเอง:</strong> เลือก CEO ตัวโปรดจากห้องรอแล้วใช้สกิลได้เลย •{' '}
+                  <strong>โหมดสุ่มตัว:</strong> ห้อง 2–5 คน จะสุ่ม 2 ตัวไม่ซ้ำกันให้เลือก 1 ตัว (15 วิ) / ห้อง 6–10 คน สุ่มแจก 1 ตัวไม่ซ้ำทันที!
+                </p>
+                <p className="text-amber-300 font-bold">
+                  💡 ทริค: ระหว่างเล่น แตะที่ตัวละครของตัวเอง (มุมล่างซ้าย) หรือตัวละครของคู่แข่งบนโต๊ะเพื่อดูสกิลและจำนวนครั้งที่เหลือได้ตลอดเวลา!
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {CEO_AVATARS.map((av) => {
+                  const itemId = `ceo_${av.id}`;
+                  const isSpeaking = speakingId === itemId;
+                  const typeLabel =
+                    av.skillType === 'PASSIVE'
+                      ? av.skillMaxUses > 0
+                        ? `ติดตัว ${av.skillMaxUses}×`
+                        : 'ติดตัว'
+                      : av.skillType === 'ACTIVE'
+                        ? `กดใช้ ${av.skillMaxUses}×`
+                        : `ผสม ${av.skillMaxUses}×`;
+                  const typeClass =
+                    av.skillType === 'PASSIVE'
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
+                      : av.skillType === 'ACTIVE'
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                        : 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/50';
+
+                  return (
+                    <div
+                      key={av.id}
+                      className={[
+                        'p-3 rounded-2xl border flex items-start gap-3 transition-all',
+                        isSpeaking
+                          ? 'bg-amber-500/15 border-amber-300 ring-1 ring-amber-300/60 shadow-lg'
+                          : 'bg-[#21100A] border-[#D4AF37]/30 hover:border-[#D4AF37]/70',
+                      ].join(' ')}
+                    >
+                      <div
+                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${av.gradient} flex items-center justify-center text-2xl shrink-0 border border-white/50 shadow`}
+                      >
+                        {av.emoji}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-sm text-[#FFF0B3] truncate">
+                            {av.title}
+                          </span>
+                          <span
+                            className={`text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-md border shrink-0 ${typeClass}`}
+                          >
+                            {typeLabel}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-bold text-amber-300 mt-0.5">
+                          ✦ {av.skillName}{' '}
+                          <span className="text-[10px] font-normal text-[#E8D5A8]/65">
+                            ({av.roleTag})
+                          </span>
+                        </div>
+                        <p className="text-[11.5px] text-[#F6EFE2]/85 leading-snug mt-0.5">
+                          {av.skillSummary}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          speakSingle(
+                            itemId,
+                            `ซีอีโอ ${av.title} สกิล ${av.skillName} ${av.skillSummary}`
+                          )
+                        }
+                        title={`ฟังเสียงสกิลของ ${av.title}`}
+                        className={[
+                          'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 transition-all active:scale-95',
+                          isSpeaking
+                            ? 'bg-amber-400 border-white text-slate-950 animate-pulse'
+                            : 'bg-black/45 hover:bg-amber-500/25 border-[#D4AF37]/45 text-[#F5D76E]',
+                        ].join(' ')}
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: QUICK START 30-SECOND GUIDE WITH SPEAKER BUTTONS */}
           {tab === 'QUICK' && (
             <div className="space-y-4">
               {/* 3 Big Visual Turn Steps */}
@@ -571,6 +693,26 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
                     <p>• ห้ามใช้ <strong>ข้ามเทิร์น / ย้อนกลับ / จั่วใต้กอง</strong> หนีโทษ!</p>
                     <p>• จั่วโดนล้มละลายกลางโทษแล้วรอด → ยังต้องจั่วที่เหลือให้ครบ!</p>
                   </div>
+                </div>
+              </div>
+
+              {/* Breaking News & CEO Skills Extra Modes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="p-3 rounded-2xl bg-[#21100A] border border-amber-400/40 text-[#F6EFE2] space-y-1">
+                  <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" /> 🎭 สกิลประจำตัว CEO (10 ตัว)
+                  </div>
+                  <p className="text-[#E8D5A8]/85 leading-relaxed">
+                    เปิดโหมด <strong>เลือกเอง</strong> หรือ <strong>สุ่มตัว (≤5 คน สุ่ม 2 เลือก 1)</strong> ในห้องรอ • แตะที่ตัวละครตัวเองหรือคู่แข่งบนโต๊ะเพื่อดูสกิลได้ตลอดเกม!
+                  </p>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#21100A] border border-rose-400/40 text-[#F6EFE2] space-y-1">
+                  <div className="font-extrabold text-rose-300 flex items-center gap-1.5">
+                    <Newspaper className="w-3.5 h-3.5" /> 📰 ข่าวด่วนเศรษฐกิจ (ทุก 5 เทิร์น)
+                  </div>
+                  <p className="text-[#E8D5A8]/85 leading-relaxed">
+                    สุ่มอีเวนต์พลิกเกม เช่น ตลาดกระทิงลดราคาตลาดมืด 1฿, แจกเหรียญเยียวยา, ก.ล.ต. บุกเปิดการ์ด, ปฏิวัติบอร์ดย้อนทิศ!
+                  </p>
                 </div>
               </div>
 

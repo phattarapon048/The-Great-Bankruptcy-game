@@ -52,6 +52,7 @@ import {
   TornDefenseEffect,
 } from './modals/DefuseModal';
 import { ReinsertModal } from './modals/ReinsertModal';
+import { CeoInspectModal } from './modals/CeoInspectModal';
 
 interface GameTableProps {
   state: ClientGameState;
@@ -129,6 +130,9 @@ export const GameTable: React.FC<GameTableProps> = ({
     null
   );
   const [dismissedPeekId, setDismissedPeekId] = useState<string | null>(null);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
+    null
+  );
 
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
@@ -616,6 +620,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             amIHost={Boolean(me?.isHost)}
             actionWindow={state.actionWindow}
             targetMode={directTargetMode}
+            onInspectPlayer={(p) => setInspectedPlayerId(p.id)}
             onEliminateDisconnected={onEliminateDisconnected}
           />
 
@@ -729,6 +734,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           setShowBlackMarket(true);
         }}
         onUseCeoSkill={handleTriggerCeoSkill}
+        onInspectMe={() => setInspectedPlayerId(state.myId)}
       />
 
       {/* Sleek Top Non-Blocking Action Window Status Strip */}
@@ -812,6 +818,23 @@ export const GameTable: React.FC<GameTableProps> = ({
             onReinsert={onReinsert}
           />
         )}
+
+      {/* Tap-to-Inspect CEO Skill Popup (Self & Opponents!) */}
+      {inspectedPlayerId &&
+        (() => {
+          const targetPlayer = state.players.find(
+            (p) => p.id === inspectedPlayerId
+          );
+          if (!targetPlayer) return null;
+          return (
+            <CeoInspectModal
+              player={targetPlayer}
+              isMe={targetPlayer.id === state.myId}
+              ceoSkillsActive={ceoSkillsActive}
+              onClose={() => setInspectedPlayerId(null)}
+            />
+          );
+        })()}
     </div>
   );
 };

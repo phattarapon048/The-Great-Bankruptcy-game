@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Briefcase,
   Coins,
+  Info,
   Layers,
   Play,
   Shield,
@@ -55,6 +56,7 @@ interface PlayerHandProps {
   onDraw: () => void;
   onOpenBlackMarket: () => void;
   onUseCeoSkill: () => void;
+  onInspectMe: () => void;
 }
 
 export function getCardPlayability(
@@ -214,6 +216,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   onDraw,
   onOpenBlackMarket,
   onUseCeoSkill,
+  onInspectMe,
 }) => {
   const { themeId } = useTheme();
   const walletFront = CARD_FRONT_THEMES[themeId] ?? CARD_FRONT_THEMES.wallstreet_vip;
@@ -693,14 +696,19 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
         {/* Player Seat Info & Quick Action Bar */}
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 mb-1">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onInspectMe}
+              title={`แตะเพื่อดูสกิลของ ${myAvatar.title}: ${myAvatar.skillName}`}
+              className="group flex items-center gap-1.5 pr-2 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+            >
               <div className="relative">
                 {me && me.winStreak > 0 && (
                   <WinStreakAura winStreak={me.winStreak} size="sm" />
                 )}
                 <span
                   className={[
-                    `relative z-10 w-7 h-7 rounded-full bg-gradient-to-br ${myAvatar.gradient} flex items-center justify-center text-sm border`,
+                    `relative z-10 w-7 h-7 rounded-full bg-gradient-to-br ${myAvatar.gradient} flex items-center justify-center text-sm border transition-transform group-hover:scale-105`,
                     isMyTurn
                       ? 'border-[#FFF0B3] animate-gold-halo'
                       : 'border-[#D4AF37]/70',
@@ -715,7 +723,8 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
               {me && me.winStreak > 0 && (
                 <WinStreakBadge winStreak={me.winStreak} />
               )}
-            </div>
+              <Info className="w-3.5 h-3.5 text-amber-300/80 group-hover:text-amber-200 shrink-0" />
+            </button>
 
             <span className="text-xs font-bold text-[#E8D5A8] flex items-center gap-1">
               <Layers className="w-3.5 h-3.5 text-[#F5D76E]" />
@@ -735,18 +744,21 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
             )}
 
             {ceoSkillsActive && me?.alive && myAvatar.skillType === 'PASSIVE' && (
-              <span
-                title={`${myAvatar.skillName}: ${myAvatar.skillSummary}`}
-                className="hidden sm:inline-flex items-center gap-1 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-200 shadow cursor-help"
+              <button
+                type="button"
+                onClick={onInspectMe}
+                title={`แตะเพื่อดูรายละเอียดสกิล ${myAvatar.skillName}`}
+                className="inline-flex items-center gap-1 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-400/60 text-emerald-200 shadow cursor-pointer transition-colors"
               >
                 <span>{myAvatar.emoji}</span>
-                <span>{myAvatar.skillName}</span>
+                <span className="hidden sm:inline">{myAvatar.skillName}</span>
+                <span className="sm:hidden">สกิล</span>
                 {me.avatarId === 'cat' && (
                   <span className="text-[9.5px] opacity-90">
                     ({me.ceoSkillUsesLeft > 0 ? 'พร้อม' : 'ใช้แล้ว'})
                   </span>
                 )}
-              </span>
+              </button>
             )}
           </div>
 
