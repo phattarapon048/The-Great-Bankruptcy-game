@@ -4,6 +4,8 @@ export type RoomPhase = 'LOBBY' | 'DRAFTING' | 'PLAYING' | 'GAME_OVER';
 
 export type CeoSkillMode = 'OFF' | 'PICK' | 'RANDOM';
 
+export type MarketEventMode = 'OFF' | 'STANDARD' | 'CUSTOM' | 'SURPRISE';
+
 export type TurnSubPhase =
   | 'ACTION'
   | 'ACTION_WINDOW'
@@ -104,6 +106,9 @@ export interface RoomSettings {
   turnTimeoutSec: 0 | 30 | 45 | 60;
   tableTheme?: TableThemeId;
   enableMarketEvents?: boolean;
+  marketEventMode?: MarketEventMode;
+  /** Number of full table rounds (1-5) between events when marketEventMode === 'CUSTOM' */
+  marketEventIntervalRounds?: number;
   ceoSkillMode?: CeoSkillMode;
   deckMode?: DeckConfigMode;
   autoDeckStyle?: AutoDeckStyle;
@@ -126,6 +131,8 @@ export interface MarketEventPublicState {
   headline: string;
   detail: string;
   remainingTurns: number;
+  totalTurns: number;
+  isOngoingEffect: boolean;
   revealedPlayerName?: string;
   revealedCard?: Card;
   timestamp: number;

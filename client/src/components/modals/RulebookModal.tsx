@@ -708,10 +708,10 @@ export const RulebookModal: React.FC<RulebookModalProps> = ({ onClose }) => {
                 </div>
                 <div className="p-3 rounded-2xl bg-[#21100A] border border-rose-400/40 text-[#F6EFE2] space-y-1">
                   <div className="font-extrabold text-rose-300 flex items-center gap-1.5">
-                    <Newspaper className="w-3.5 h-3.5" /> 📰 ข่าวด่วนเศรษฐกิจ (ทุก 5 เทิร์น)
+                    <Newspaper className="w-3.5 h-3.5" /> 📰 ข่าวด่วนเศรษฐกิจ (นับเป็นรอบโต๊ะ!)
                   </div>
                   <p className="text-[#E8D5A8]/85 leading-relaxed">
-                    สุ่มอีเวนต์พลิกเกม เช่น ตลาดกระทิงลดราคาตลาดมืด 1฿, แจกเหรียญเยียวยา, ก.ล.ต. บุกเปิดการ์ด, ปฏิวัติบอร์ดย้อนทิศ!
+                    ตั้งค่าได้ 4 แบบ: <strong>ปิด / มาตรฐาน (ทุก 2 รอบ) / ตั้งเอง (1–5 รอบ) / สุ่มเซอร์ไพรส์</strong> • ข่าวจะปะไว้บนโต๊ะและมีผลครบ <strong>1 รอบเต็ม</strong> เพื่อให้โดนทุกคนเท่ากันก่อนตลาดกลับปกติ!
                   </p>
                 </div>
               </div>

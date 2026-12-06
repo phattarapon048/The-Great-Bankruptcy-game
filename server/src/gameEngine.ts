@@ -13,6 +13,7 @@ import {
   GameMode,
   JoinRoomResult,
   LastPlayedSkill,
+  MarketEventMode,
   MarketEventPublicState,
   MarketEventType,
   MvpAward,
@@ -119,6 +120,9 @@ export interface RoomState {
   chatMessages: ChatMessage[];
   lastBanner: BankruptcyBanner | null;
   turnCount: number;
+  turnsInCurrentRound: number;
+  roundsSinceMarketEvent: number;
+  surpriseTurnsUntilEvent: number;
   activeMarketEvent: MarketEventPublicState | null;
   lastMarketEventType: MarketEventType | null;
   lastCeoSkillBanner: CeoSkillBanner | null;
@@ -458,6 +462,8 @@ export class GameEngine {
         turnTimeoutSec: 45,
         tableTheme: 'wallstreet_vip',
         enableMarketEvents: true,
+        marketEventMode: 'STANDARD',
+        marketEventIntervalRounds: 2,
         ceoSkillMode: 'OFF',
         deckMode: 'STANDARD',
         autoDeckStyle: 'BALANCED',
@@ -488,6 +494,9 @@ export class GameEngine {
       chatMessages: [],
       lastBanner: null,
       turnCount: 0,
+      turnsInCurrentRound: 0,
+      roundsSinceMarketEvent: 0,
+      surpriseTurnsUntilEvent: 0,
       activeMarketEvent: null,
       lastMarketEventType: null,
       lastCeoSkillBanner: null,
@@ -641,6 +650,27 @@ export class GameEngine {
     }
     if (typeof partial.enableMarketEvents === 'boolean') {
       room.settings.enableMarketEvents = partial.enableMarketEvents;
+      if (partial.marketEventMode === undefined) {
+        room.settings.marketEventMode = partial.enableMarketEvents
+          ? 'STANDARD'
+          : 'OFF';
+      }
+    }
+    if (
+      partial.marketEventMode !== undefined &&
+      ['OFF', 'STANDARD', 'CUSTOM', 'SURPRISE'].includes(partial.marketEventMode)
+    ) {
+      room.settings.marketEventMode = partial.marketEventMode;
+      room.settings.enableMarketEvents = partial.marketEventMode !== 'OFF';
+    }
+    if (
+      typeof partial.marketEventIntervalRounds === 'number' &&
+      Number.isFinite(partial.marketEventIntervalRounds)
+    ) {
+      room.settings.marketEventIntervalRounds = Math.max(
+        1,
+        Math.min(5, Math.floor(partial.marketEventIntervalRounds))
+      );
     }
     if (
       partial.ceoSkillMode !== undefined &&
@@ -1206,6 +1236,9 @@ export class GameEngine {
     room.pendingReinsert = null;
     room.pendingBankruptcyCard = null;
     room.turnCount = 0;
+    room.turnsInCurrentRound = 0;
+    room.roundsSinceMarketEvent = 0;
+    room.surpriseTurnsUntilEvent = this.rollSurpriseInterval(n);
     room.activeMarketEvent = null;
     room.lastMarketEventType = null;
     room.lastCeoSkillBanner = null;
@@ -1214,11 +1247,6 @@ export class GameEngine {
     room.winnerName = null;
     room.mvpAwards = [];
     room.lastBanner = null;
-    room.turnCount = 0;
-    room.activeMarketEvent = null;
-    room.lastMarketEventType = null;
-    room.lastCeoSkillBanner = null;
-    room.ceoDraft = null;
     room.logs = [];
     room.botActionsThisTurn = 0;
     room.botKnowsTopIsBankruptcy = false;
@@ -1282,6 +1310,9 @@ export class GameEngine {
     room.pendingReinsert = null;
     room.pendingBankruptcyCard = null;
     room.turnCount = 0;
+    room.turnsInCurrentRound = 0;
+    room.roundsSinceMarketEvent = 0;
+    room.surpriseTurnsUntilEvent = 0;
     room.activeMarketEvent = null;
     room.lastMarketEventType = null;
     room.lastCeoSkillBanner = null;
@@ -2783,6 +2814,18 @@ export class GameEngine {
     return false;
   }
 
+  private getEffectiveMarketEventMode(room: RoomState): MarketEventMode {
+    if (room.settings.marketEventMode) return room.settings.marketEventMode;
+    return room.settings.enableMarketEvents === false ? 'OFF' : 'STANDARD';
+  }
+
+  private rollSurpriseInterval(aliveCount: number): number {
+    const safeAlive = Math.max(2, aliveCount);
+    const minTurns = Math.max(3, safeAlive + 1);
+    const maxTurns = Math.max(minTurns + 3, safeAlive * 3);
+    return crypto.randomInt(minTurns, maxTurns + 1);
+  }
+
   private getBlackMarketDiscount(room: RoomState): number {
     return room.activeMarketEvent?.type === 'BULL_MARKET' &&
       room.activeMarketEvent.remainingTurns > 0
@@ -2818,13 +2861,15 @@ export class GameEngine {
           emoji: '📉',
           title: 'วิกฤตต้มยำกุ้ง!',
           headline: 'การ์ด "โจมตี +2" อัปเกรดเป็น "+3" ทันที!',
-          detail: `มีผลต่อเนื่อง ${roundTurns} เทิร์น (1 รอบโต๊ะ)`,
+          detail: `มีผลครบ 1 รอบโต๊ะ (${roundTurns} ตา — โดนทุกคนเท่ากันก่อนตลาดกลับปกติ)`,
           remainingTurns: roundTurns,
+          totalTurns: roundTurns,
+          isOngoingEffect: true,
           timestamp: now,
         };
         this.addLog(
           room,
-          `📰 [ข่าวด่วน] 📉 วิกฤตต้มยำกุ้ง! การ์ดโจมตี +2 เพิ่มเป็น +3 นาน ${roundTurns} เทิร์น!`,
+          `📰 [ข่าวด่วน] 📉 วิกฤตต้มยำกุ้ง! การ์ดโจมตี +2 เพิ่มเป็น +3 ครบ 1 รอบโต๊ะ (${roundTurns} ตา)!`,
           'danger'
         );
         break;
@@ -2837,13 +2882,15 @@ export class GameEngine {
           emoji: '📈',
           title: 'ตลาดกระทิงพุ่งแรง!',
           headline: 'ดีลตลาดมืดทุกรายการ ลดราคา 1฿ ชั่วคราว!',
-          detail: `มีผลต่อเนื่อง ${roundTurns} เทิร์น (ยัดซอง 4฿ / โล่เจ้าสัว 9฿!)`,
+          detail: `มีผลครบ 1 รอบโต๊ะ (${roundTurns} ตา — ยัดซอง 4฿ / โล่เจ้าสัว 9฿!)`,
           remainingTurns: roundTurns,
+          totalTurns: roundTurns,
+          isOngoingEffect: true,
           timestamp: now,
         };
         this.addLog(
           room,
-          `📰 [ข่าวด่วน] 📈 ตลาดกระทิง! ดีลตลาดมืดทุกรายการลดราคา 1฿ นาน ${roundTurns} เทิร์น!`,
+          `📰 [ข่าวด่วน] 📈 ตลาดกระทิง! ดีลตลาดมืดทุกรายการลดราคา 1฿ ครบ 1 รอบโต๊ะ (${roundTurns} ตา)!`,
           'market'
         );
         break;
@@ -2863,8 +2910,10 @@ export class GameEngine {
           emoji: '💸',
           title: 'รัฐแจกเงินเยียวยา!',
           headline: `CEO ${target.name} (การ์ดน้อยสุด) รับเหรียญ 2฿ ฟรี!`,
-          detail: 'ช่วยพยุงสภาพคล่องผู้เล่นที่การ์ดในมือน้อยที่สุด',
-          remainingTurns: 0,
+          detail: 'ช่วยพยุงสภาพคล่องผู้เล่นที่การ์ดในมือน้อยที่สุด (ปะข่าวไว้ 1 รอบโต๊ะ)',
+          remainingTurns: roundTurns,
+          totalTurns: roundTurns,
+          isOngoingEffect: false,
           timestamp: now,
         };
         this.addLog(
@@ -2893,8 +2942,10 @@ export class GameEngine {
           emoji: '🕵️',
           title: 'ปปง. บุกตรวจบัญชี!',
           headline: `เปิดโปงการ์ดในมือ CEO ${richest.name}: "${peekCard.name}"!`,
-          detail: 'แฉการ์ด 1 ใบของคนที่ถือการ์ดเยอะสุดให้ทั้งโต๊ะเห็น!',
-          remainingTurns: 0,
+          detail: 'แฉการ์ด 1 ใบของคนที่ถือการ์ดเยอะสุดให้ทั้งโต๊ะเห็น (ปะข่าวไว้ 1 รอบโต๊ะ)',
+          remainingTurns: roundTurns,
+          totalTurns: roundTurns,
+          isOngoingEffect: false,
           revealedPlayerName: richest.name,
           revealedCard: peekCard,
           timestamp: now,
@@ -2921,8 +2972,10 @@ export class GameEngine {
             alive.length >= 3
               ? 'สลับทิศทางการวนรอบโต๊ะ + สับกองจั่วใหม่ทันที!'
               : 'สับกองจั่วใหม่ทั้งหมดทันที!',
-          detail: 'แผนที่แอบดูไพ่ไว้พังยับหมดแล้ว!',
-          remainingTurns: 0,
+          detail: 'แผนที่แอบดูไพ่ไว้พังยับหมดแล้ว! (ปะข่าวไว้ 1 รอบโต๊ะ)',
+          remainingTurns: roundTurns,
+          totalTurns: roundTurns,
+          isOngoingEffect: false,
           timestamp: now,
         };
         this.addLog(
@@ -2948,8 +3001,10 @@ export class GameEngine {
           emoji: '💰',
           title: 'ปันผลตลาดหุ้น!',
           headline: 'CEO ทุกคนบนโต๊ะรับเหรียญ 1฿ ฟรีคนละ 1 ใบ!',
-          detail: 'รวยกันถ้วนหน้า เตรียมไปช้อปตลาดมืดกันได้เลย!',
-          remainingTurns: 0,
+          detail: 'รวยกันถ้วนหน้า เตรียมไปช้อปตลาดมืดกันได้เลย! (ปะข่าวไว้ 1 รอบโต๊ะ)',
+          remainingTurns: roundTurns,
+          totalTurns: roundTurns,
+          isOngoingEffect: false,
           timestamp: now,
         };
         this.addLog(
@@ -2965,8 +3020,9 @@ export class GameEngine {
   private advanceTurn(room: RoomState): void {
     if (this.checkVictory(room)) return;
     room.turnCount += 1;
+    const aliveCount = Math.max(2, this.getAlivePlayers(room).length);
 
-    // Tick down or expire existing market event
+    // 1. Tick down or expire existing market event (1 Full Round = aliveCount turns!)
     if (room.activeMarketEvent) {
       if (room.activeMarketEvent.remainingTurns > 1) {
         room.activeMarketEvent = {
@@ -2974,17 +3030,41 @@ export class GameEngine {
           remainingTurns: room.activeMarketEvent.remainingTurns - 1,
         };
       } else {
+        const wasOngoing = room.activeMarketEvent.isOngoingEffect;
+        const oldTitle = room.activeMarketEvent.title;
         room.activeMarketEvent = null;
+        if (wasOngoing) {
+          this.addLog(
+            room,
+            `📰 หมดเวลาข่าว "${oldTitle}" แล้ว — ตลาดกลับเข้าสู่สภาวะปกติ!`,
+            'info'
+          );
+        }
       }
     }
 
-    // Trigger a fresh Breaking Market Event every 5 turns when enabled!
-    if (
-      room.settings.enableMarketEvents !== false &&
-      room.turnCount > 0 &&
-      room.turnCount % 5 === 0
-    ) {
-      this.triggerRandomMarketEvent(room);
+    // 2. Full-Round / Surprise Market Event Triggering!
+    const marketMode = this.getEffectiveMarketEventMode(room);
+    if (marketMode === 'SURPRISE') {
+      room.surpriseTurnsUntilEvent -= 1;
+      if (room.surpriseTurnsUntilEvent <= 0) {
+        this.triggerRandomMarketEvent(room);
+        room.surpriseTurnsUntilEvent = this.rollSurpriseInterval(aliveCount);
+      }
+    } else if (marketMode === 'STANDARD' || marketMode === 'CUSTOM') {
+      room.turnsInCurrentRound += 1;
+      if (room.turnsInCurrentRound >= aliveCount) {
+        room.turnsInCurrentRound = 0;
+        room.roundsSinceMarketEvent += 1;
+        const targetRounds =
+          marketMode === 'CUSTOM'
+            ? Math.max(1, Math.min(5, room.settings.marketEventIntervalRounds ?? 2))
+            : 2;
+        if (room.roundsSinceMarketEvent >= targetRounds) {
+          room.roundsSinceMarketEvent = 0;
+          this.triggerRandomMarketEvent(room);
+        }
+      }
     }
 
     const next = room.currentTurnPlayerId
