@@ -34,6 +34,7 @@ interface BlackMarketModalProps {
   isMyTurn: boolean;
   isActionWindow: boolean;
   hasTycoonShield: boolean;
+  discount?: number;
   onClose: () => void;
   onConfirmDeal: (
     dealType: BlackMarketDealType,
@@ -55,6 +56,7 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
   isMyTurn,
   isActionWindow,
   hasTycoonShield,
+  discount = 0,
   onClose,
   onConfirmDeal,
 }) => {
@@ -176,7 +178,9 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
                 ตลาดมืด (Black Market)
               </h2>
               <p className="text-[11px] text-[#E8D5A8]/85">
-                กดซื้อได้ทันที — ระบบจัดเหรียญให้พอดีเป๊ะอัตโนมัติ!
+                {discount > 0
+                  ? `📈 ตลาดกระทิง! ลดราคาทุกรายการ ${discount}฿ ชั่วคราว!`
+                  : 'กดซื้อได้ทันที — ระบบจัดเหรียญให้พอดีเป๊ะอัตโนมัติ!'}
               </p>
             </div>
           </div>
@@ -218,14 +222,15 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
         {/* Clean 1-Tap Vertical Deals List */}
         <div className="flex-1 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-2.5">
           {orderedDeals.map((deal) => {
-            const autoCoins = findExactCoinSubset(hand, deal.cost);
+            const effectiveCost = Math.max(1, deal.cost - discount);
+            const autoCoins = findExactCoinSubset(hand, effectiveCost);
             const timing = checkTiming(deal);
             const canBuy = Boolean(autoCoins) && timing.ok;
             const isTargetExpanded = expandedDealId === deal.id;
             const isCustomizing = customCoinDealId === deal.id;
             const activeCoinIds = isCustomizing ? customCoinIds : autoCoins ?? [];
             const activeCoinsValid = isCustomizing
-              ? customSum === deal.cost
+              ? customSum === effectiveCost
               : Boolean(autoCoins);
             const coinSummary =
               activeCoinIds.length > 0
@@ -260,8 +265,13 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
                         : undefined
                     }
                   >
+                    {discount > 0 && (
+                      <span className="text-[9.5px] font-bold line-through opacity-70">
+                        {deal.cost}฿
+                      </span>
+                    )}
                     <span className="text-base sm:text-lg font-black">
-                      {deal.cost}฿
+                      {effectiveCost}฿
                     </span>
                   </div>
 
@@ -291,7 +301,7 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
                         <Lock className="w-3 h-3 shrink-0" />
                         {!timing.ok
                           ? timing.reason
-                          : `เหรียญจัดให้พอดี ${deal.cost}฿ ไม่ได้ (ห้ามทอน)`}
+                          : `เหรียญจัดให้พอดี ${effectiveCost}฿ ไม่ได้ (ห้ามทอน)`}
                       </div>
                     )}
                   </div>
@@ -339,16 +349,16 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
                   <div className="mt-3 pt-2.5 border-t border-[#D4AF37]/25 space-y-2">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-[#E8D5A8] font-semibold">
-                        เลือกเหรียญเองให้ครบพอดี {deal.cost}฿:
+                        เลือกเหรียญเองให้ครบพอดี {effectiveCost}฿:
                       </span>
                       <span
                         className={`font-extrabold px-2 py-0.5 rounded ${
-                          customSum === deal.cost
+                          customSum === effectiveCost
                             ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50'
                             : 'bg-red-950 text-red-300 border border-red-500/50'
                         }`}
                       >
-                        {customSum} / {deal.cost}฿
+                        {customSum} / {effectiveCost}฿
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">

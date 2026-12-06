@@ -238,9 +238,10 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     !state.actionWindow!.isCurrentlyCanceled &&
     state.actionWindow!.isMirrorable &&
     state.actionWindow!.currentEffectiveTargetId === state.myId;
+  const bribeCost = Math.max(1, 5 - (state.blackMarketDiscount ?? 0));
   const exact5Coins = useMemo(
-    () => findExactCoinSubset(state.myHand, 5),
-    [state.myHand]
+    () => findExactCoinSubset(state.myHand, bribeCost),
+    [state.myHand, bribeCost]
   );
   const coin5Summary = useMemo(
     () =>
@@ -929,7 +930,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                   >
                     {isWalletInterrupt && (
                       <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 border border-white shadow-lg shadow-amber-400/60 animate-bounce">
-                        💰 จ่าย 5฿ ขัด!{coin5Summary ? ` (${coin5Summary})` : ''}
+                        💰 จ่าย {bribeCost}฿ ขัด!{coin5Summary ? ` (${coin5Summary})` : ''}
                       </div>
                     )}
 

@@ -22,6 +22,7 @@ interface ActionWindowOverlayProps {
   myAlive: boolean;
   myHand: Card[];
   players: PublicPlayer[];
+  blackMarketDiscount?: number;
   onPass: () => Promise<void>;
 }
 
@@ -37,6 +38,7 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
   myAlive,
   myHand,
   players,
+  blackMarketDiscount = 0,
   onPass,
 }) => {
   const [remainingMs, setRemainingMs] = useState<number>(actionWindow.durationMs);
@@ -85,8 +87,8 @@ export const ActionWindowOverlay: React.FC<ActionWindowOverlayProps> = ({
     [myHand]
   );
   const hasExact5Coins = useMemo(
-    () => Boolean(findExactCoinSubset(myHand, 5)),
-    [myHand]
+    () => Boolean(findExactCoinSubset(myHand, Math.max(1, 5 - blackMarketDiscount))),
+    [myHand, blackMarketDiscount]
   );
 
   const canStop = myAlive && !isTopActor && hasStop;

@@ -36,6 +36,7 @@ import {
   SkillEffectKind,
   SkillEffectOverlay,
 } from './SkillEffectOverlay';
+import { MarketEventOverlay } from './MarketEventOverlay';
 import {
   ChatReactionDrawer,
   FloatingReactionsOverlay,
@@ -116,11 +117,15 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [tornDefenseEffect, setTornDefenseEffect] =
     useState<TornDefenseEffect | null>(null);
   const [delayReinsertModal, setDelayReinsertModal] = useState(false);
+  const [broadcastMarketEventId, setBroadcastMarketEventId] = useState<
+    string | null
+  >(null);
 
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
   const prevDefuseIdRef = useRef<string | null>(null);
   const prevIsMyTurnRef = useRef<boolean>(false);
+  const prevMarketEventIdRef = useRef<string | null>(null);
   const skillFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tearFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -258,6 +263,22 @@ export const GameTable: React.FC<GameTableProps> = ({
     }
     prevIsMyTurnRef.current = isMyTurn;
   }, [isMyTurn, state.turnSubPhase]);
+
+  // Breaking News Market Event Broadcast + Soft Female Thai News Anchor Voiceover!
+  useEffect(() => {
+    const evt = state.activeMarketEvent;
+    if (!evt || evt.id === prevMarketEventIdRef.current) return;
+    prevMarketEventIdRef.current = evt.id;
+    setBroadcastMarketEventId(evt.id);
+    sound.playBlackMarket();
+    sound.speakThai(`ข่าวด่วนเศรษฐกิจค่ะ ${evt.title} ${evt.headline}`, {
+      rate: 1.0,
+    });
+    const t = setTimeout(() => {
+      setBroadcastMarketEventId((cur) => (cur === evt.id ? null : cur));
+    }, 5200);
+    return () => clearTimeout(t);
+  }, [state.activeMarketEvent?.id]);
 
   // Clear selection if selected card leaves hand or phase changes away from ACTION
   useEffect(() => {
@@ -554,6 +575,17 @@ export const GameTable: React.FC<GameTableProps> = ({
         </div>
       )}
 
+      {/* Breaking News Market Event TV Banner & Ongoing Pill */}
+      <MarketEventOverlay
+        broadcastEvent={
+          state.activeMarketEvent &&
+          broadcastMarketEventId === state.activeMarketEvent.id
+            ? state.activeMarketEvent
+            : null
+        }
+        ongoingEvent={state.activeMarketEvent}
+      />
+
       {/* Bespoke Skill VFX Overlay */}
       <SkillEffectOverlay effect={activeSkillEffect} />
 
@@ -598,6 +630,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           myAlive={Boolean(me?.alive)}
           myHand={state.myHand}
           players={state.players}
+          blackMarketDiscount={state.blackMarketDiscount}
           onPass={onPassWindow}
         />
       )}
@@ -622,6 +655,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           isMyTurn={isMyTurn}
           isActionWindow={state.turnSubPhase === 'ACTION_WINDOW'}
           hasTycoonShield={Boolean(me?.hasTycoonShield)}
+          discount={state.blackMarketDiscount}
           onClose={() => setShowBlackMarket(false)}
           onConfirmDeal={async (dealType, coinCardIds, targetId) => {
             sound.playBlackMarket();

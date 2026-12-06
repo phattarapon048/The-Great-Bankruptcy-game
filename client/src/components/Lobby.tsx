@@ -10,6 +10,7 @@ import {
   Layers,
   LogOut,
   Music,
+  Newspaper,
   Palette,
   Pencil,
   Play,
@@ -493,13 +494,44 @@ export const Lobby: React.FC<LobbyProps> = ({
                 )}
               </div>
 
-              {/* 3. Custom Room Timers */}
-              <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10 space-y-2.5">
-                <div className="text-xs font-extrabold text-slate-200 flex items-center gap-1.5">
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-                  3. ตั้งค่าเวลาในห้อง
+              {/* 3. Custom Room Timers & Breaking Market Events */}
+              <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-extrabold text-slate-200 flex items-center gap-1.5">
+                    <Newspaper className="w-3.5 h-3.5 text-rose-400" />
+                    ข่าวด่วนเศรษฐกิจสุ่มกลางเกม (ทุก 5 เทิร์น)
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() =>
+                      void onSetSettings({
+                        enableMarketEvents:
+                          gameState.settings.enableMarketEvents === false
+                            ? true
+                            : false,
+                      })
+                    }
+                    className={[
+                      'px-3 py-1 rounded-xl text-[11px] font-extrabold border transition-all',
+                      gameState.settings.enableMarketEvents !== false
+                        ? 'bg-rose-500/20 border-rose-400 text-rose-200'
+                        : 'bg-slate-950/70 border-white/10 text-slate-400',
+                      isHost ? 'hover:brightness-110 cursor-pointer' : 'cursor-default',
+                    ].join(' ')}
+                  >
+                    {gameState.settings.enableMarketEvents !== false
+                      ? '🔴 เปิดข่าวด่วน'
+                      : 'ปิดไว้'}
+                  </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                <div className="pt-2.5 border-t border-white/10 space-y-2.5">
+                  <div className="text-xs font-extrabold text-slate-200 flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+                    3. ตั้งค่าเวลาในห้อง
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1">
                       <Zap className="w-3 h-3 text-amber-300" />
@@ -551,6 +583,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       ))}
                     </div>
                   </div>
+                </div>
                 </div>
               </div>
             </div>

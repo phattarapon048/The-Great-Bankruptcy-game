@@ -101,9 +101,31 @@ export interface RoomSettings {
   /** 0 = disabled, otherwise 30 / 45 / 60 seconds */
   turnTimeoutSec: 0 | 30 | 45 | 60;
   tableTheme?: TableThemeId;
+  enableMarketEvents?: boolean;
   deckMode?: DeckConfigMode;
   autoDeckStyle?: AutoDeckStyle;
   customDeckCounts?: Partial<DeckCardCounts>;
+}
+
+export type MarketEventType =
+  | 'TOM_YUM_CRASH'
+  | 'BULL_MARKET'
+  | 'STIMULUS_GRANT'
+  | 'SEC_AUDIT'
+  | 'BOARDROOM_COUP'
+  | 'STOCK_DIVIDEND';
+
+export interface MarketEventPublicState {
+  id: string;
+  type: MarketEventType;
+  emoji: string;
+  title: string;
+  headline: string;
+  detail: string;
+  remainingTurns: number;
+  revealedPlayerName?: string;
+  revealedCard?: Card;
+  timestamp: number;
 }
 
 export interface PlayerStats {
@@ -270,6 +292,8 @@ export interface ClientGameState {
   logs: GameLogEntry[];
   chatMessages: ChatMessage[];
   lastBanner: BankruptcyBanner | null;
+  activeMarketEvent: MarketEventPublicState | null;
+  blackMarketDiscount: number;
   serverTime: number;
 }
 

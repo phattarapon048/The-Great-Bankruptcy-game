@@ -11,6 +11,8 @@ import {
   GameMode,
   JoinRoomResult,
   LastPlayedSkill,
+  MarketEventPublicState,
+  MarketEventType,
   MvpAward,
   PendingDefuseState,
   PendingFavorState,
@@ -104,6 +106,9 @@ export interface RoomState {
   logs: GameLogEntry[];
   chatMessages: ChatMessage[];
   lastBanner: BankruptcyBanner | null;
+  turnCount: number;
+  activeMarketEvent: MarketEventPublicState | null;
+  lastMarketEventType: MarketEventType | null;
   createdAt: number;
 }
 
@@ -430,6 +435,7 @@ export class GameEngine {
         actionWindowSec: 5,
         turnTimeoutSec: 45,
         tableTheme: 'wallstreet_vip',
+        enableMarketEvents: true,
         deckMode: 'STANDARD',
         autoDeckStyle: 'BALANCED',
       },
@@ -458,6 +464,9 @@ export class GameEngine {
       logs: [],
       chatMessages: [],
       lastBanner: null,
+      turnCount: 0,
+      activeMarketEvent: null,
+      lastMarketEventType: null,
       createdAt: Date.now(),
     };
 
@@ -600,6 +609,9 @@ export class GameEngine {
       [0, 30, 45, 60].includes(partial.turnTimeoutSec)
     ) {
       room.settings.turnTimeoutSec = partial.turnTimeoutSec;
+    }
+    if (typeof partial.enableMarketEvents === 'boolean') {
+      room.settings.enableMarketEvents = partial.enableMarketEvents;
     }
     if (
       partial.tableTheme !== undefined &&
@@ -1011,10 +1023,16 @@ export class GameEngine {
     room.pendingDefuse = null;
     room.pendingReinsert = null;
     room.pendingBankruptcyCard = null;
+    room.turnCount = 0;
+    room.activeMarketEvent = null;
+    room.lastMarketEventType = null;
     room.winnerId = null;
     room.winnerName = null;
     room.mvpAwards = [];
     room.lastBanner = null;
+    room.turnCount = 0;
+    room.activeMarketEvent = null;
+    room.lastMarketEventType = null;
     room.logs = [];
     room.botActionsThisTurn = 0;
     room.botKnowsTopIsBankruptcy = false;
@@ -1050,6 +1068,9 @@ export class GameEngine {
     room.pendingDefuse = null;
     room.pendingReinsert = null;
     room.pendingBankruptcyCard = null;
+    room.turnCount = 0;
+    room.activeMarketEvent = null;
+    room.lastMarketEventType = null;
     room.winnerId = null;
     room.winnerName = null;
     room.mvpAwards = [];
@@ -1313,15 +1334,20 @@ export class GameEngine {
       totalValue += getCoinValue(found);
     }
 
-    if (totalValue !== dealDef.cost) {
+    const discount = this.getBlackMarketDiscount(room);
+    const effectiveCost = Math.max(1, dealDef.cost - discount);
+
+    if (totalValue !== effectiveCost) {
       throw new Error(
-        `ตลาดมืดรับเฉพาะเงินพอดีเป๊ะ (ไม่มีเงินทอน)! ต้องจ่าย ${dealDef.cost} เหรียญ แต่คุณเลือก ${totalValue} เหรียญ`
+        `ตลาดมืดรับเฉพาะเงินพอดีเป๊ะ (ไม่มีเงินทอน)! ต้องจ่าย ${effectiveCost} เหรียญ${
+          discount > 0 ? ' (ลดราคาตลาดกระทิง!)' : ''
+        } แต่คุณเลือก ${totalValue} เหรียญ`
       );
     }
 
     if (dealType === 'BM_5_STOP') {
       if (room.turnSubPhase !== 'ACTION_WINDOW' || !room.actionWindow) {
-        throw new Error('"ยัดซองสั่งเบรก (5 เหรียญ)" ใช้ได้เฉพาะช่วง Action Window เท่านั้น');
+        throw new Error(`"ยัดซองสั่งเบรก (${effectiveCost} เหรียญ)" ใช้ได้เฉพาะช่วง Action Window เท่านั้น`);
       }
       const top = room.actionWindow.stack[room.actionWindow.stack.length - 1];
       if (top.actorId === player.id) {
@@ -1329,7 +1355,7 @@ export class GameEngine {
       }
 
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
-      player.stats.coinsSpent += dealDef.cost;
+      player.stats.coinsSpent += effectiveCost;
       player.stats.stopsPlayed += 1;
       room.discardPile.push(...selectedCards);
 
@@ -1338,12 +1364,12 @@ export class GameEngine {
         kind: 'BM_5_STOP',
         actorId: player.id,
         actorName: player.name,
-        label: `${player.name} จ่าย 5 เหรียญ "ยัดซองสั่งเบรก"!`,
+        label: `${player.name} จ่าย ${effectiveCost} เหรียญ "ยัดซองสั่งเบรก"!`,
       };
       this.pushToActionWindow(room, item);
       this.addLog(
         room,
-        `💵 CEO ${player.name} จ่าย 5 เหรียญ "ยัดซองสั่งเบรก" ขัดขวาง!`,
+        `💵 CEO ${player.name} จ่าย ${effectiveCost} เหรียญ "ยัดซองสั่งเบรก" ขัดขวาง!`,
         'market'
       );
       this.syncAndBroadcast(room);
@@ -1364,7 +1390,7 @@ export class GameEngine {
       if (!target.alive) throw new Error('เป้าหมายล้มละลายไปแล้ว');
 
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
-      player.stats.coinsSpent += dealDef.cost;
+      player.stats.coinsSpent += effectiveCost;
       room.discardPile.push(...selectedCards);
 
       const baseItem: ActionStackItem = {
@@ -1374,7 +1400,7 @@ export class GameEngine {
         actorName: player.name,
         targetId: target.id,
         targetName: target.name,
-        label: `${player.name} จ่าย 4 เหรียญ "จ้างนักสืบแอบฉก" ใส่ ${target.name}`,
+        label: `${player.name} จ่าย ${effectiveCost} เหรียญ "จ้างนักสืบแอบฉก" ใส่ ${target.name}`,
       };
       this.addLog(room, `🕵️ ${baseItem.label}`, 'market');
       this.openActionWindow(room, baseItem);
@@ -1387,12 +1413,12 @@ export class GameEngine {
         throw new Error('คุณมี "กองทุนเจ้าสัว 10 เหรียญ" เปิดใช้งานบนโปรไฟล์อยู่แล้ว');
       }
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
-      player.stats.coinsSpent += dealDef.cost;
+      player.stats.coinsSpent += effectiveCost;
       player.tycoonShieldCoins = selectedCards;
 
       this.addLog(
         room,
-        `👑 [โซนเจ้าสัว] CEO ${player.name} จ่าย 10 เหรียญตั้ง "กองทุนเจ้าสัว"! (โล่กันล้มละลาย 1 ครั้ง — ห้ามขัดขวาง!)`,
+        `👑 [โซนเจ้าสัว] CEO ${player.name} จ่าย ${effectiveCost} เหรียญตั้ง "กองทุนเจ้าสัว"! (โล่กันล้มละลาย 1 ครั้ง — ห้ามขัดขวาง!)`,
         'market'
       );
       this.syncAndBroadcast(room);
@@ -1401,11 +1427,13 @@ export class GameEngine {
 
     if (dealType === 'BM_7_PEEK' || dealType === 'BM_9_LOCK') {
       player.hand = player.hand.filter((c) => !uniqueIds.has(c.id));
-      player.stats.coinsSpent += dealDef.cost;
+      player.stats.coinsSpent += effectiveCost;
       room.discardPile.push(...selectedCards);
 
       const canReorder = dealType === 'BM_9_LOCK';
-      const label = canReorder ? 'ล็อกผลตลาด (9 เหรียญ)' : 'ซื้อโผวงใน (7 เหรียญ)';
+      const label = canReorder
+        ? `ล็อกผลตลาด (${effectiveCost} เหรียญ)`
+        : `ซื้อโผวงใน (${effectiveCost} เหรียญ)`;
       this.addLog(
         room,
         `👑 [โซนเจ้าสัว] CEO ${player.name} ใช้ดีล "${label}" (ห้ามขัดขวาง!)`,
@@ -1620,7 +1648,11 @@ export class GameEngine {
             ? this.getPlayer(room, evalRes.effectiveTargetId)
             : null) ?? this.getNextAlivePlayer(room, actor.id);
 
-        const newDebt = room.pendingDraws + 2;
+        const isTomYumCrash =
+          room.activeMarketEvent?.type === 'TOM_YUM_CRASH' &&
+          room.activeMarketEvent.remainingTurns > 0;
+        const addDraws = isTomYumCrash ? 3 : 2;
+        const newDebt = room.pendingDraws + addDraws;
         room.pendingDraws = newDebt;
         if (target && target.alive) {
           room.currentTurnPlayerId = target.id;
@@ -1628,7 +1660,9 @@ export class GameEngine {
           room.botKnowsTopIsBankruptcy = false;
           this.addLog(
             room,
-            `🔥 CEO ${target.name} รับโทษ +2! ต้องจั่วสะสมทั้งหมด ${newDebt} ใบ (หรือทบ +2 ต่อไป!)`,
+            `🔥 CEO ${target.name} รับโทษ +${addDraws}${
+              isTomYumCrash ? ' (วิกฤตต้มยำกุ้ง!)' : ''
+            }! ต้องจั่วสะสมทั้งหมด ${newDebt} ใบ!`,
             'danger'
           );
         }
@@ -2245,8 +2279,210 @@ export class GameEngine {
     return false;
   }
 
+  private getBlackMarketDiscount(room: RoomState): number {
+    return room.activeMarketEvent?.type === 'BULL_MARKET' &&
+      room.activeMarketEvent.remainingTurns > 0
+      ? 1
+      : 0;
+  }
+
+  private triggerRandomMarketEvent(room: RoomState): void {
+    const alive = this.getAlivePlayers(room);
+    if (alive.length < 2) return;
+
+    const allEvents: MarketEventType[] = [
+      'TOM_YUM_CRASH',
+      'BULL_MARKET',
+      'STIMULUS_GRANT',
+      'SEC_AUDIT',
+      'BOARDROOM_COUP',
+      'STOCK_DIVIDEND',
+    ];
+    const candidates = allEvents.filter((e) => e !== room.lastMarketEventType);
+    const chosen = candidates[crypto.randomInt(0, candidates.length)];
+    room.lastMarketEventType = chosen;
+
+    const roundTurns = Math.max(2, alive.length);
+    const now = Date.now();
+    const evtId = makeId('mkt');
+
+    switch (chosen) {
+      case 'TOM_YUM_CRASH': {
+        room.activeMarketEvent = {
+          id: evtId,
+          type: 'TOM_YUM_CRASH',
+          emoji: '📉',
+          title: 'วิกฤตต้มยำกุ้ง!',
+          headline: 'การ์ด "โจมตี +2" อัปเกรดเป็น "+3" ทันที!',
+          detail: `มีผลต่อเนื่อง ${roundTurns} เทิร์น (1 รอบโต๊ะ)`,
+          remainingTurns: roundTurns,
+          timestamp: now,
+        };
+        this.addLog(
+          room,
+          `📰 [ข่าวด่วน] 📉 วิกฤตต้มยำกุ้ง! การ์ดโจมตี +2 เพิ่มเป็น +3 นาน ${roundTurns} เทิร์น!`,
+          'danger'
+        );
+        break;
+      }
+
+      case 'BULL_MARKET': {
+        room.activeMarketEvent = {
+          id: evtId,
+          type: 'BULL_MARKET',
+          emoji: '📈',
+          title: 'ตลาดกระทิงพุ่งแรง!',
+          headline: 'ดีลตลาดมืดทุกรายการ ลดราคา 1฿ ชั่วคราว!',
+          detail: `มีผลต่อเนื่อง ${roundTurns} เทิร์น (ยัดซอง 4฿ / โล่เจ้าสัว 9฿!)`,
+          remainingTurns: roundTurns,
+          timestamp: now,
+        };
+        this.addLog(
+          room,
+          `📰 [ข่าวด่วน] 📈 ตลาดกระทิง! ดีลตลาดมืดทุกรายการลดราคา 1฿ นาน ${roundTurns} เทิร์น!`,
+          'market'
+        );
+        break;
+      }
+
+      case 'STIMULUS_GRANT': {
+        const sorted = [...alive].sort((a, b) => a.hand.length - b.hand.length);
+        const target = sorted[0];
+        const bonusCard: Card = {
+          id: makeId('bonus2'),
+          ...CARD_DEFINITIONS.COIN_2,
+        };
+        target.hand.push(bonusCard);
+        room.activeMarketEvent = {
+          id: evtId,
+          type: 'STIMULUS_GRANT',
+          emoji: '💸',
+          title: 'รัฐแจกเงินเยียวยา!',
+          headline: `CEO ${target.name} (การ์ดน้อยสุด) รับเหรียญ 2฿ ฟรี!`,
+          detail: 'ช่วยพยุงสภาพคล่องผู้เล่นที่การ์ดในมือน้อยที่สุด',
+          remainingTurns: 0,
+          timestamp: now,
+        };
+        this.addLog(
+          room,
+          `📰 [ข่าวด่วน] 💸 รัฐแจกเงินเยียวยา! CEO ${target.name} รับเหรียญ 2฿ ฟรีเข้ามือ!`,
+          'success'
+        );
+        break;
+      }
+
+      case 'SEC_AUDIT': {
+        const withCards = alive.filter((p) => p.hand.length > 0);
+        if (withCards.length === 0) {
+          room.activeMarketEvent = null;
+          return;
+        }
+        const sorted = [...withCards].sort(
+          (a, b) => b.hand.length - a.hand.length
+        );
+        const richest = sorted[0];
+        const peekCard =
+          richest.hand[crypto.randomInt(0, richest.hand.length)];
+        room.activeMarketEvent = {
+          id: evtId,
+          type: 'SEC_AUDIT',
+          emoji: '🕵️',
+          title: 'ปปง. บุกตรวจบัญชี!',
+          headline: `เปิดโปงการ์ดในมือ CEO ${richest.name}: "${peekCard.name}"!`,
+          detail: 'แฉการ์ด 1 ใบของคนที่ถือการ์ดเยอะสุดให้ทั้งโต๊ะเห็น!',
+          remainingTurns: 0,
+          revealedPlayerName: richest.name,
+          revealedCard: peekCard,
+          timestamp: now,
+        };
+        this.addLog(
+          room,
+          `📰 [ข่าวด่วน] 🕵️ ปปง. บุกตรวจ! แฉการ์ดในมือ CEO ${richest.name}: พบ "${peekCard.name}"!`,
+          'warning'
+        );
+        break;
+      }
+
+      case 'BOARDROOM_COUP': {
+        if (alive.length >= 3) {
+          room.direction = (room.direction * -1) as 1 | -1;
+        }
+        shuffleInPlace(room.drawDeck);
+        room.activeMarketEvent = {
+          id: evtId,
+          type: 'BOARDROOM_COUP',
+          emoji: '🌪️',
+          title: 'รัฐประหารบอร์ดบริหาร!',
+          headline:
+            alive.length >= 3
+              ? 'สลับทิศทางการวนรอบโต๊ะ + สับกองจั่วใหม่ทันที!'
+              : 'สับกองจั่วใหม่ทั้งหมดทันที!',
+          detail: 'แผนที่แอบดูไพ่ไว้พังยับหมดแล้ว!',
+          remainingTurns: 0,
+          timestamp: now,
+        };
+        this.addLog(
+          room,
+          `📰 [ข่าวด่วน] 🌪️ รัฐประหารบอร์ด! ${
+            alive.length >= 3 ? 'กลับทิศการวน + ' : ''
+          }สับกองจั่วใหม่ทั้งหมด!`,
+          'warning'
+        );
+        break;
+      }
+
+      case 'STOCK_DIVIDEND': {
+        for (const p of alive) {
+          p.hand.push({
+            id: makeId('bonus1'),
+            ...CARD_DEFINITIONS.COIN_1,
+          });
+        }
+        room.activeMarketEvent = {
+          id: evtId,
+          type: 'STOCK_DIVIDEND',
+          emoji: '💰',
+          title: 'ปันผลตลาดหุ้น!',
+          headline: 'CEO ทุกคนบนโต๊ะรับเหรียญ 1฿ ฟรีคนละ 1 ใบ!',
+          detail: 'รวยกันถ้วนหน้า เตรียมไปช้อปตลาดมืดกันได้เลย!',
+          remainingTurns: 0,
+          timestamp: now,
+        };
+        this.addLog(
+          room,
+          `📰 [ข่าวด่วน] 💰 ปันผลตลาดหุ้น! CEO ที่รอดชีวิตทุกคนรับเหรียญ 1฿ ฟรีคนละใบ!`,
+          'success'
+        );
+        break;
+      }
+    }
+  }
+
   private advanceTurn(room: RoomState): void {
     if (this.checkVictory(room)) return;
+    room.turnCount += 1;
+
+    // Tick down or expire existing market event
+    if (room.activeMarketEvent) {
+      if (room.activeMarketEvent.remainingTurns > 1) {
+        room.activeMarketEvent = {
+          ...room.activeMarketEvent,
+          remainingTurns: room.activeMarketEvent.remainingTurns - 1,
+        };
+      } else {
+        room.activeMarketEvent = null;
+      }
+    }
+
+    // Trigger a fresh Breaking Market Event every 5 turns when enabled!
+    if (
+      room.settings.enableMarketEvents !== false &&
+      room.turnCount > 0 &&
+      room.turnCount % 5 === 0
+    ) {
+      this.triggerRandomMarketEvent(room);
+    }
+
     const next = room.currentTurnPlayerId
       ? this.getNextAlivePlayer(room, room.currentTurnPlayerId)
       : this.getAlivePlayers(room)[0] ?? null;
@@ -2366,7 +2602,8 @@ export class GameEngine {
           this.playCard(roomCode, bot.id, stopCard.id);
           return;
         }
-        const bribe5 = findExactCoinSubset(bot.hand, 5);
+        const bribeCost = 5 - this.getBlackMarketDiscount(room);
+        const bribe5 = findExactCoinSubset(bot.hand, bribeCost);
         if (
           bribe5 &&
           base.effectiveSkillType === 'DRAW_TWO' &&
@@ -2476,9 +2713,10 @@ export class GameEngine {
 
       // Cap bot actions per turn so it feels natural and never loops
       if (room.botActionsThisTurn < 2) {
-        // 1. Buy 10-Coin Tycoon Shield if possible!
+        // 1. Buy Tycoon Shield if possible!
         if (bot.tycoonShieldCoins.length === 0) {
-          const coins10 = findExactCoinSubset(bot.hand, 10);
+          const shieldCost = 10 - this.getBlackMarketDiscount(room);
+          const coins10 = findExactCoinSubset(bot.hand, shieldCost);
           if (coins10) {
             room.botActionsThisTurn += 1;
             this.playBlackMarket(roomCode, bot.id, 'BM_10_SHIELD', coins10);
@@ -2648,6 +2886,8 @@ export class GameEngine {
       logs: room.logs,
       chatMessages: room.chatMessages,
       lastBanner: room.lastBanner,
+      activeMarketEvent: room.activeMarketEvent,
+      blackMarketDiscount: this.getBlackMarketDiscount(room),
       serverTime: Date.now(),
     };
   }
