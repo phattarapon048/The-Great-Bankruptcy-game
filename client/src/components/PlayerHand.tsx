@@ -54,6 +54,7 @@ interface PlayerHandProps {
   onDragStateChange: (info: DraggingCardInfo | null) => void;
   onDraw: () => void;
   onOpenBlackMarket: () => void;
+  onUseCeoSkill: () => void;
 }
 
 export function getCardPlayability(
@@ -212,6 +213,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
   onDragStateChange,
   onDraw,
   onOpenBlackMarket,
+  onUseCeoSkill,
 }) => {
   const { themeId } = useTheme();
   const walletFront = CARD_FRONT_THEMES[themeId] ?? CARD_FRONT_THEMES.wallstreet_vip;
@@ -238,7 +240,19 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
     !state.actionWindow!.isCurrentlyCanceled &&
     state.actionWindow!.isMirrorable &&
     state.actionWindow!.currentEffectiveTargetId === state.myId;
-  const bribeCost = Math.max(1, 5 - (state.blackMarketDiscount ?? 0));
+  const ceoSkillsActive = (state.settings.ceoSkillMode ?? 'OFF') !== 'OFF';
+  const foxDiscount = ceoSkillsActive && me?.avatarId === 'fox' ? 1 : 0;
+  const bribeCost = Math.max(
+    1,
+    5 - (state.blackMarketDiscount ?? 0) - foxDiscount
+  );
+  const hasActiveCeoSkill = ceoSkillsActive && myAvatar.skillType !== 'PASSIVE';
+  const canUseCeoSkillNow =
+    hasActiveCeoSkill &&
+    Boolean(me?.alive) &&
+    isMyTurn &&
+    state.turnSubPhase === 'ACTION' &&
+    (me?.ceoSkillUsesLeft ?? 0) > 0;
   const exact5Coins = useMemo(
     () => findExactCoinSubset(state.myHand, bribeCost),
     [state.myHand, bribeCost]
@@ -719,9 +733,46 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                 โล่ 10฿
               </span>
             )}
+
+            {ceoSkillsActive && me?.alive && myAvatar.skillType === 'PASSIVE' && (
+              <span
+                title={`${myAvatar.skillName}: ${myAvatar.skillSummary}`}
+                className="hidden sm:inline-flex items-center gap-1 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-950/85 border border-emerald-400/60 text-emerald-200 shadow cursor-help"
+              >
+                <span>{myAvatar.emoji}</span>
+                <span>{myAvatar.skillName}</span>
+                {me.avatarId === 'cat' && (
+                  <span className="text-[9.5px] opacity-90">
+                    ({me.ceoSkillUsesLeft > 0 ? 'พร้อม' : 'ใช้แล้ว'})
+                  </span>
+                )}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {hasActiveCeoSkill && me?.alive && (
+              <button
+                type="button"
+                disabled={!canUseCeoSkillNow}
+                onClick={onUseCeoSkill}
+                title={`${myAvatar.skillName}: ${myAvatar.skillSummary}`}
+                className={[
+                  'px-2.5 sm:px-3 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 border transition-all active:scale-95 shadow-lg',
+                  canUseCeoSkillNow
+                    ? `bg-gradient-to-r ${myAvatar.gradient} text-white border-white/80 hover:brightness-110 shadow-[0_0_20px_rgba(251,191,36,0.45)]`
+                    : 'bg-[#1D0D07]/85 text-stone-500 border-stone-800 cursor-not-allowed',
+                ].join(' ')}
+              >
+                <span>{myAvatar.emoji}</span>
+                <span className="hidden md:inline">{myAvatar.skillName}</span>
+                <span className="md:hidden">สกิล</span>
+                <span className="px-1.5 py-0.2 rounded-md bg-black/35 text-[10px] font-black">
+                  {me.ceoSkillUsesLeft}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               disabled={!me?.alive}
@@ -953,7 +1004,7 @@ export const PlayerHand: React.FC<PlayerHandProps> = ({
                       onClick={handleTapWallet}
                       title={
                         isWalletInterrupt
-                          ? `กดเพื่อจ่าย 5฿ (${coin5Summary}) ขัดขวางทันที!`
+                          ? `กดเพื่อจ่าย ${bribeCost}฿ (${coin5Summary}) ขัดขวางทันที!`
                           : 'กระเป๋าทุนรวม — แตะดูเหรียญ แตะซ้ำเปิดตลาดมืด'
                       }
                       className={[

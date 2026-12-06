@@ -18,6 +18,7 @@ import {
   TableReaction,
 } from '../../../shared/types';
 import { CARD_DEFINITIONS, TARGETED_SKILL_TYPES } from '../../../shared/cards';
+import { getAvatarById } from '../../../shared/avatars';
 import { sound } from '../sound';
 import {
   DirectTargetMode,
@@ -37,6 +38,7 @@ import {
   SkillEffectOverlay,
 } from './SkillEffectOverlay';
 import { MarketEventOverlay } from './MarketEventOverlay';
+import { CeoSkillOverlay } from './CeoSkillOverlay';
 import {
   ChatReactionDrawer,
   FloatingReactionsOverlay,
@@ -56,6 +58,7 @@ interface GameTableProps {
   serverTimeOffset: number;
   floatingReactions: TableReaction[];
   onPlayCard: (cardId: string, targetId?: string) => Promise<void>;
+  onUseCeoSkill: (targetId?: string) => Promise<void>;
   onBlackMarket: (
     dealType: BlackMarketDealType,
     coinCardIds: string[],
@@ -81,6 +84,7 @@ export const GameTable: React.FC<GameTableProps> = ({
   serverTimeOffset,
   floatingReactions,
   onPlayCard,
+  onUseCeoSkill,
   onBlackMarket,
   onPassWindow,
   onDraw,
@@ -120,12 +124,19 @@ export const GameTable: React.FC<GameTableProps> = ({
   const [broadcastMarketEventId, setBroadcastMarketEventId] = useState<
     string | null
   >(null);
+  const [pendingCeoSkillTarget, setPendingCeoSkillTarget] = useState(false);
+  const [visibleCeoBannerId, setVisibleCeoBannerId] = useState<string | null>(
+    null
+  );
+  const [dismissedPeekId, setDismissedPeekId] = useState<string | null>(null);
 
   const prevTopStackIdRef = useRef<string | null>(null);
   const prevDeckCountRef = useRef<number>(state.drawDeckCount);
   const prevDefuseIdRef = useRef<string | null>(null);
   const prevIsMyTurnRef = useRef<boolean>(false);
   const prevMarketEventIdRef = useRef<string | null>(null);
+  const prevCeoBannerIdRef = useRef<string | null>(null);
+  const prevPrivatePeekIdRef = useRef<string | null>(null);
   const skillFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tearFxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -162,6 +173,12 @@ export const GameTable: React.FC<GameTableProps> = ({
       } else if (top.kind === 'BM_4_STEAL') {
         sound.playBlackMarket();
         fxKind = 'BM_4_STEAL';
+      } else if (top.kind === 'CEO_WOLF_BITE') {
+        sound.playCardPlay();
+        setShaking(true);
+        setTimeout(() => setShaking(false), 420);
+      } else if (top.kind === 'CEO_SHARK_TAKEOVER') {
+        sound.playBlackMarket();
       } else {
         sound.playCardPlay();
         fxKind = top.skillType ?? top.effectiveSkillType ?? null;
@@ -280,6 +297,42 @@ export const GameTable: React.FC<GameTableProps> = ({
     return () => clearTimeout(t);
   }, [state.activeMarketEvent?.id]);
 
+  // CEO Skill Signature Cut-In Banner + Soft Female Thai Voiceover!
+  useEffect(() => {
+    const b = state.lastCeoSkillBanner;
+    if (!b || b.id === prevCeoBannerIdRef.current) return;
+    prevCeoBannerIdRef.current = b.id;
+    setVisibleCeoBannerId(b.id);
+    sound.playMirror();
+    sound.speakThai(`${b.actorName} ใช้สกิล ${b.skillName} ค่ะ`, { rate: 1.0 });
+    const t = setTimeout(() => {
+      setVisibleCeoBannerId((cur) => (cur === b.id ? null : cur));
+    }, 2750);
+    return () => clearTimeout(t);
+  }, [state.lastCeoSkillBanner?.id]);
+
+  // Private Secret Peek (Eagle Top 1 Card / Alien Opponent Hand Scan)
+  useEffect(() => {
+    const peek = state.privateCeoPeek;
+    if (!peek || peek.id === prevPrivatePeekIdRef.current) return;
+    prevPrivatePeekIdRef.current = peek.id;
+    setDismissedPeekId(null);
+    sound.playCardPlay();
+    sound.speakThai(
+      peek.kind === 'EAGLE_TOP'
+        ? 'สายตาเหยี่ยว แอบส่องใบบนสุดแล้วค่ะ'
+        : `สแกนจิตต่างดาว แอบดูการ์ดของ ${peek.targetName ?? 'คู่แข่ง'} แล้วค่ะ`,
+      { rate: 1.0 }
+    );
+  }, [state.privateCeoPeek?.id]);
+
+  // Cancel CEO targeting if turn ends or phase leaves ACTION
+  useEffect(() => {
+    if (pendingCeoSkillTarget && (!isMyTurn || state.turnSubPhase !== 'ACTION')) {
+      setPendingCeoSkillTarget(false);
+    }
+  }, [pendingCeoSkillTarget, isMyTurn, state.turnSubPhase]);
+
   // Clear selection if selected card leaves hand or phase changes away from ACTION
   useEffect(() => {
     if (selectedCardId && !state.myHand.some((c) => c.id === selectedCardId)) {
@@ -343,7 +396,28 @@ export const GameTable: React.FC<GameTableProps> = ({
     setSelectedCardId(card.id);
   };
 
-  // Direct On-Table Character Targeting (for MIRROR, STEAL, FAVOR, MIMIC)
+  const handleTriggerCeoSkill = () => {
+    if (!me) return;
+    setSelectedCardId(null);
+    const av = getAvatarById(me.avatarId);
+    if (av.skillTargetRequired) {
+      setPendingCeoSkillTarget(true);
+      return;
+    }
+    void onUseCeoSkill();
+  };
+
+  const ceoSkillsActive = (state.settings.ceoSkillMode ?? 'OFF') !== 'OFF';
+  const blackMarketExtraDiscounts: Partial<Record<BlackMarketDealType, number>> =
+    {};
+  if (ceoSkillsActive && me?.avatarId === 'fox') {
+    blackMarketExtraDiscounts.BM_5_STOP = 1;
+  }
+  if (ceoSkillsActive && me?.avatarId === 'dragon') {
+    blackMarketExtraDiscounts.BM_10_SHIELD = 2;
+  }
+
+  // Direct On-Table Character Targeting (for MIRROR, STEAL, FAVOR, MIMIC, SHARK, ALIEN)
   let directTargetMode: DirectTargetMode | null = null;
   if (
     pickingMirrorCard &&
@@ -360,6 +434,20 @@ export const GameTable: React.FC<GameTableProps> = ({
         void onPlayCard(mirrorId, targetId);
       },
       onCancel: () => setPickingMirrorCard(null),
+    };
+  } else if (pendingCeoSkillTarget && me) {
+    const myAv = getAvatarById(me.avatarId);
+    directTargetMode = {
+      title: `${myAv.emoji} ${myAv.skillName}`,
+      subtitle:
+        me.avatarId === 'shark'
+          ? 'ฉกเหรียญมูลค่าสูงสุดในมือคนนี้มา 1 ใบ (ขัดขวาง/สะท้อนได้)'
+          : 'แอบส่องการ์ดทั้งหมดในมือคนนี้นาน 6 วินาที (เจ้าตัวไม่รู้!)',
+      onSelectTarget: (targetId) => {
+        setPendingCeoSkillTarget(false);
+        void onUseCeoSkill(targetId);
+      },
+      onCancel: () => setPendingCeoSkillTarget(false),
     };
   } else if (pendingTargetCard) {
     const cardId = pendingTargetCard.card.id;
@@ -586,6 +674,27 @@ export const GameTable: React.FC<GameTableProps> = ({
         ongoingEvent={state.activeMarketEvent}
       />
 
+      {/* CEO Ultimate Skill Cut-In Banner & Private Eagle/Alien Peek */}
+      <CeoSkillOverlay
+        banner={
+          state.lastCeoSkillBanner &&
+          visibleCeoBannerId === state.lastCeoSkillBanner.id
+            ? state.lastCeoSkillBanner
+            : null
+        }
+        privatePeek={
+          state.privateCeoPeek && dismissedPeekId !== state.privateCeoPeek.id
+            ? state.privateCeoPeek
+            : null
+        }
+        serverTimeOffset={serverTimeOffset}
+        onDismissPeek={() => {
+          if (state.privateCeoPeek) {
+            setDismissedPeekId(state.privateCeoPeek.id);
+          }
+        }}
+      />
+
       {/* Bespoke Skill VFX Overlay */}
       <SkillEffectOverlay effect={activeSkillEffect} />
 
@@ -619,6 +728,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           setSelectedCardId(null);
           setShowBlackMarket(true);
         }}
+        onUseCeoSkill={handleTriggerCeoSkill}
       />
 
       {/* Sleek Top Non-Blocking Action Window Status Strip */}
@@ -631,6 +741,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           myHand={state.myHand}
           players={state.players}
           blackMarketDiscount={state.blackMarketDiscount}
+          bribeExtraDiscount={blackMarketExtraDiscounts.BM_5_STOP ?? 0}
           onPass={onPassWindow}
         />
       )}
@@ -656,6 +767,7 @@ export const GameTable: React.FC<GameTableProps> = ({
           isActionWindow={state.turnSubPhase === 'ACTION_WINDOW'}
           hasTycoonShield={Boolean(me?.hasTycoonShield)}
           discount={state.blackMarketDiscount}
+          dealExtraDiscounts={blackMarketExtraDiscounts}
           onClose={() => setShowBlackMarket(false)}
           onConfirmDeal={async (dealType, coinCardIds, targetId) => {
             sound.playBlackMarket();

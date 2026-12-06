@@ -384,9 +384,24 @@ export const CenterTable: React.FC<CenterTableProps> = ({
               </div>
             </div>
           </button>
-          <span className="text-[10px] font-bold text-[#E8D5A8]/85 mt-1">
-            {state.mode === 'HARDCORE' ? '🔥 ฮาร์ดคอร์' : '🛡️ ปกติ'}
-          </span>
+          <div className="flex items-center gap-1.5 mt-1 flex-wrap justify-center">
+            <span className="text-[10px] font-bold text-[#E8D5A8]/85">
+              {state.mode === 'HARDCORE' ? '🔥 ฮาร์ดคอร์' : '🛡️ ปกติ'}
+            </span>
+            {state.bankruptcyRiskPct !== null && (
+              <span
+                title="🤖 อัลกอริทึมแม่นยำ: โอกาสจั่วโดนล้มละลายในใบถัดไป"
+                className={[
+                  'text-[9.5px] font-black px-1.5 py-0.5 rounded-full border shadow',
+                  state.bankruptcyRiskPct >= 30
+                    ? 'bg-rose-950/90 border-rose-400 text-rose-200 animate-pulse'
+                    : 'bg-sky-950/90 border-sky-400/70 text-sky-200',
+                ].join(' ')}
+              >
+                🤖 เสี่ยง {state.bankruptcyRiskPct}%
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Natural Tilted Discard Pile */}

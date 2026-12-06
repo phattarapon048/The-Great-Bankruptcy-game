@@ -109,6 +109,7 @@ export const Lobby: React.FC<LobbyProps> = ({
     const canStart = isHost && readyCount >= 2 && readyCount <= 10;
     const deckMode = gameState.settings.deckMode ?? 'STANDARD';
     const autoStyle = gameState.settings.autoDeckStyle ?? 'BALANCED';
+    const ceoSkillMode = gameState.settings.ceoSkillMode ?? 'OFF';
     const effectiveDeckCounts = resolveEffectiveDeckCounts(
       effectivePlayers,
       gameState.mode,
@@ -290,7 +291,13 @@ export const Lobby: React.FC<LobbyProps> = ({
                             )}
                           </div>
                           <div className="text-[10.5px] text-slate-400 truncate">
-                            {p.isBot ? 'AI CEO อัจฉริยะ' : av.title}
+                            {ceoSkillMode === 'PICK'
+                              ? `${av.title} • ${av.skillName}`
+                              : ceoSkillMode === 'RANDOM'
+                                ? `${p.isBot ? 'AI CEO' : av.title} • 🎲 สุ่มตอนเริ่ม`
+                                : p.isBot
+                                  ? 'AI CEO อัจฉริยะ'
+                                  : av.title}
                           </div>
                         </div>
                       </div>
@@ -494,9 +501,78 @@ export const Lobby: React.FC<LobbyProps> = ({
                 )}
               </div>
 
-              {/* 3. Custom Room Timers & Breaking Market Events */}
+              {/* 3. CEO Skills, Breaking Market Events & Timers */}
               <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
+                {/* 3A. CEO Character Skills Mode */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs font-extrabold text-amber-200 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      🎭 สกิลประจำตัว CEO (10 ตัวละคร)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAvatarPicker(true)}
+                      className="text-[10.5px] font-bold text-amber-300 hover:text-amber-100 underline decoration-dotted"
+                    >
+                      ดูสกิลทั้ง 10 ตัว
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'OFF', label: 'ปิดไว้', sub: 'คลาสสิก' },
+                        { id: 'PICK', label: '🎭 เลือกเอง', sub: 'เลือกตัวเลย' },
+                        {
+                          id: 'RANDOM',
+                          label: '🎲 สุ่มตัว',
+                          sub: readyCount <= 5 ? 'สุ่ม 2 เลือก 1' : 'สุ่ม 1 ไม่ซ้ำ',
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          void onSetSettings({ ceoSkillMode: opt.id })
+                        }
+                        className={[
+                          'py-1.5 px-2 rounded-xl border text-center transition-all',
+                          ceoSkillMode === opt.id
+                            ? opt.id === 'OFF'
+                              ? 'bg-slate-800 border-slate-400 text-slate-100'
+                              : opt.id === 'PICK'
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                : 'bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-200'
+                            : 'bg-slate-950/70 border-white/10 text-slate-400',
+                          isHost
+                            ? 'hover:border-white/30 cursor-pointer'
+                            : 'cursor-default',
+                        ].join(' ')}
+                      >
+                        <div className="text-[11px] font-extrabold leading-tight">
+                          {opt.label}
+                        </div>
+                        <div className="text-[9.5px] opacity-80 leading-tight mt-0.5">
+                          {opt.sub}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  {ceoSkillMode !== 'OFF' && (
+                    <div className="text-[10.5px] text-amber-200/85 bg-amber-500/10 border border-amber-400/25 rounded-xl px-2.5 py-1.5 leading-snug">
+                      {ceoSkillMode === 'PICK'
+                        ? '✨ กดปุ่ม ✏️ ข้างชื่อคุณเพื่อเปลี่ยนตัวละคร CEO — ทุกตัวมีสกิลเฉพาะตัวสมดุล!'
+                        : readyCount <= 5
+                          ? '🎲 โหมดสุ่ม (≤5 คน): ตอนกดเริ่มเกม ทุกคนจะได้สุ่ม 2 CEO ไม่ซ้ำกัน แล้วเลือกเล่น 1 ตัวใน 15 วินาที!'
+                          : '🎲 โหมดสุ่ม (6-10 คน): ตอนกดเริ่มเกม ทุกคนจะได้สุ่มรับ 1 CEO ไม่ซ้ำกันทันที!'}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3B. Breaking Market Events */}
+                <div className="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-xs font-extrabold text-slate-200 flex items-center gap-1.5">
                     <Newspaper className="w-3.5 h-3.5 text-rose-400" />
                     ข่าวด่วนเศรษฐกิจสุ่มกลางเกม (ทุก 5 เทิร์น)
@@ -625,38 +701,54 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         </div>
 
-        {/* Popup Modal: Edit My CEO Avatar (Triggered by Pencil Button) */}
+        {/* Popup Modal: Edit My CEO Avatar & Browse All 10 CEO Skills */}
         {showAvatarPicker && (
           <div
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
             onClick={() => setShowAvatarPicker(false)}
           >
             <div
-              className="w-full max-w-md bg-[#0D1322] border-2 border-amber-400/65 rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up"
+              className="w-full max-w-2xl bg-[#0D1322] border-2 border-amber-400/65 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5 animate-slide-up"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm sm:text-base font-extrabold text-amber-100 flex items-center gap-1.5">
                     <Pencil className="w-4 h-4 text-amber-300" />
-                    เปลี่ยนตัวละคร CEO ของคุณ
+                    เลือกตัวละคร CEO & สกิลประจำตัว (10 ตัว)
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    เลือกตัวละครใหม่แล้วกดบันทึกได้เลย
+                    {ceoSkillMode === 'PICK'
+                      ? 'โหมดเลือกเองเปิดอยู่! แตะเลือก CEO เพื่อใช้สกิลของตัวนี้ในเกม'
+                      : ceoSkillMode === 'RANDOM'
+                        ? 'โหมดสุ่มเปิดอยู่ — อ่านสกิลทั้ง 10 ตัวไว้เตรียมพร้อมตอนสุ่มได้เลย!'
+                        : 'แตะเพื่อเปลี่ยนตัวละครของคุณ (เปิด "สกิลประจำตัว CEO" ในห้องรอเพื่อใช้ความสามารถ)'}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAvatarPicker(false)}
-                  className="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300"
+                  className="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto custom-scroll pr-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[65vh] overflow-y-auto custom-scroll pr-1">
                 {CEO_AVATARS.map((av) => {
                   const chosen = me?.avatarId === av.id;
+                  const typeLabel =
+                    av.skillType === 'PASSIVE'
+                      ? 'ติดตัว'
+                      : av.skillType === 'ACTIVE'
+                        ? `กดใช้ ${av.skillMaxUses}×`
+                        : `ผสม ${av.skillMaxUses}×`;
+                  const typeColor =
+                    av.skillType === 'PASSIVE'
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
+                      : av.skillType === 'ACTIVE'
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/45'
+                        : 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/45';
                   return (
                     <button
                       key={av.id}
@@ -666,24 +758,40 @@ export const Lobby: React.FC<LobbyProps> = ({
                         setShowAvatarPicker(false);
                       }}
                       className={[
-                        'flex items-center gap-2.5 p-2.5 rounded-2xl border text-left transition-all',
+                        'flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all',
                         chosen
-                          ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300/50'
+                          ? 'bg-amber-500/18 border-amber-300 ring-1 ring-amber-300/50'
                           : 'bg-slate-900/80 border-white/10 hover:border-amber-400/50',
                       ].join(' ')}
                     >
                       <span
-                        className={`w-10 h-10 rounded-xl bg-gradient-to-br ${av.gradient} flex items-center justify-center text-xl shrink-0 shadow`}
+                        className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${av.gradient} flex items-center justify-center text-2xl shrink-0 shadow border border-white/30`}
                       >
                         {av.emoji}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-white truncate">
-                          {av.title}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold text-white truncate">
+                            {av.title}
+                          </span>
+                          <span
+                            className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border shrink-0 ${typeColor}`}
+                          >
+                            {typeLabel}
+                          </span>
                         </div>
+                        <div className="text-[11px] font-bold text-amber-300 mt-0.5">
+                          ✦ {av.skillName}{' '}
+                          <span className="text-[10px] font-normal text-slate-400">
+                            ({av.roleTag})
+                          </span>
+                        </div>
+                        <p className="text-[10.5px] text-slate-300/90 leading-snug mt-0.5">
+                          {av.skillSummary}
+                        </p>
                         {chosen && (
-                          <div className="text-[10px] font-bold text-amber-300">
-                            กำลังใช้อยู่ ✓
+                          <div className="text-[10px] font-bold text-emerald-300 mt-1">
+                            ✓ กำลังใช้อยู่
                           </div>
                         )}
                       </div>
@@ -906,8 +1014,11 @@ export const Lobby: React.FC<LobbyProps> = ({
                   <div className="text-base font-black text-white truncate">
                     {name.trim() || 'ชื่อ CEO ของคุณ...'}
                   </div>
-                  <div className="text-[11px] text-amber-200/80 font-semibold truncate">
-                    ฉายา: {chosenAvatarObj.title}
+                  <div className="text-[11px] text-amber-200/90 font-semibold truncate">
+                    {chosenAvatarObj.title} • {chosenAvatarObj.skillName}
+                  </div>
+                  <div className="text-[10px] text-slate-300/80 line-clamp-1 mt-0.5">
+                    {chosenAvatarObj.skillSummary}
                   </div>
                 </div>
               </div>

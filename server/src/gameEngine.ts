@@ -5,6 +5,8 @@ import {
   BankruptcyBanner,
   BlackMarketDealType,
   Card,
+  CeoDraftPublicState,
+  CeoSkillBanner,
   ChatMessage,
   ClientGameState,
   GameLogEntry,
@@ -19,6 +21,7 @@ import {
   PendingReinsertState,
   PendingSeeFutureState,
   PlayerStats,
+  PrivateCeoPeek,
   PublicPlayer,
   RoomPhase,
   RoomSettings,
@@ -43,7 +46,7 @@ import {
   TARGETED_SKILL_TYPES,
   validateDeckCounts,
 } from '../../shared/cards';
-import { BOT_PRESET_NAMES, CEO_AVATARS, QUICK_TAUNTS } from '../../shared/avatars';
+import { BOT_PRESET_NAMES, CEO_AVATARS, getAvatarById, QUICK_TAUNTS } from '../../shared/avatars';
 import { findExactCoinSubset } from '../../shared/coins';
 
 export const ACTION_WINDOW_MS = 5000;
@@ -64,8 +67,17 @@ export interface ServerPlayer {
   hand: Card[];
   tycoonShieldCoins: Card[];
   winStreak: number;
+  ceoSkillUsesLeft: number;
+  privateCeoPeek: PrivateCeoPeek | null;
   eliminatedAt?: number;
   stats: PlayerStats;
+}
+
+interface InternalCeoDraft {
+  expiresAt: number;
+  choicesByPlayerId: Map<string, string[]>;
+  pickedByPlayerId: Map<string, string>;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 interface InternalActionWindow {
@@ -109,6 +121,8 @@ export interface RoomState {
   turnCount: number;
   activeMarketEvent: MarketEventPublicState | null;
   lastMarketEventType: MarketEventType | null;
+  lastCeoSkillBanner: CeoSkillBanner | null;
+  ceoDraft: InternalCeoDraft | null;
   createdAt: number;
 }
 
@@ -160,6 +174,8 @@ export function evaluateActionStack(stack: ActionStackItem[]): {
 
   const isMirrorable =
     base.kind === 'BM_4_STEAL' ||
+    base.kind === 'CEO_SHARK_TAKEOVER' ||
+    base.kind === 'CEO_WOLF_BITE' ||
     (base.kind === 'SKILL' &&
       base.effectiveSkillType != null &&
       MIRRORABLE_SKILL_TYPES.has(base.effectiveSkillType));
@@ -306,6 +322,10 @@ export class GameEngine {
     this.clearActionWindowTimer(room);
     this.clearTurnTimer(room);
     this.clearBotTimer(room);
+    if (room.ceoDraft?.timer) {
+      clearTimeout(room.ceoDraft.timer);
+      room.ceoDraft.timer = null;
+    }
   }
 
   private syncAndBroadcast(room: RoomState): void {
@@ -424,6 +444,8 @@ export class GameEngine {
       hand: [],
       tycoonShieldCoins: [],
       winStreak: 0,
+      ceoSkillUsesLeft: 0,
+      privateCeoPeek: null,
       stats: createEmptyStats(),
     };
 
@@ -436,6 +458,7 @@ export class GameEngine {
         turnTimeoutSec: 45,
         tableTheme: 'wallstreet_vip',
         enableMarketEvents: true,
+        ceoSkillMode: 'OFF',
         deckMode: 'STANDARD',
         autoDeckStyle: 'BALANCED',
       },
@@ -467,6 +490,8 @@ export class GameEngine {
       turnCount: 0,
       activeMarketEvent: null,
       lastMarketEventType: null,
+      lastCeoSkillBanner: null,
+      ceoDraft: null,
       createdAt: Date.now(),
     };
 
@@ -526,6 +551,8 @@ export class GameEngine {
       hand: [],
       tycoonShieldCoins: [],
       winStreak: 0,
+      ceoSkillUsesLeft: 0,
+      privateCeoPeek: null,
       stats: createEmptyStats(),
     };
 
@@ -569,6 +596,8 @@ export class GameEngine {
       hand: [],
       tycoonShieldCoins: [],
       winStreak: 0,
+      ceoSkillUsesLeft: 0,
+      privateCeoPeek: null,
       stats: createEmptyStats(),
     };
 
@@ -612,6 +641,12 @@ export class GameEngine {
     }
     if (typeof partial.enableMarketEvents === 'boolean') {
       room.settings.enableMarketEvents = partial.enableMarketEvents;
+    }
+    if (
+      partial.ceoSkillMode !== undefined &&
+      ['OFF', 'PICK', 'RANDOM'].includes(partial.ceoSkillMode)
+    ) {
+      room.settings.ceoSkillMode = partial.ceoSkillMode;
     }
     if (
       partial.tableTheme !== undefined &&
@@ -915,11 +950,55 @@ export class GameEngine {
     }
   }
 
+  private isCeoSkillsActive(room: RoomState): boolean {
+    return Boolean(
+      room.settings.ceoSkillMode && room.settings.ceoSkillMode !== 'OFF'
+    );
+  }
+
+  private getEffectiveBlackMarketCost(
+    room: RoomState,
+    player: ServerPlayer,
+    dealType: BlackMarketDealType
+  ): number {
+    const dealDef = BLACK_MARKET_DEALS.find((d) => d.id === dealType);
+    const baseCost = dealDef?.cost ?? 0;
+    let discount = this.getBlackMarketDiscount(room);
+    if (this.isCeoSkillsActive(room)) {
+      if (player.avatarId === 'fox' && dealType === 'BM_5_STOP') {
+        discount += 1; // Fox: 5฿ -> 4฿ permanently
+      }
+      if (player.avatarId === 'dragon' && dealType === 'BM_10_SHIELD') {
+        discount += 2; // Dragon: 10฿ -> 8฿ permanently
+      }
+    }
+    return Math.max(1, baseCost - discount);
+  }
+
+  private emitCeoSkillBanner(
+    room: RoomState,
+    actor: ServerPlayer,
+    skillName: string,
+    detail: string
+  ): void {
+    room.lastCeoSkillBanner = {
+      id: makeId('csb'),
+      actorId: actor.id,
+      actorName: actor.name,
+      avatarId: actor.avatarId,
+      skillName,
+      detail,
+      timestamp: Date.now(),
+    };
+  }
+
   public startGame(roomCode: string, hostId: string): void {
     const room = this.requireRoom(roomCode);
     const host = this.requirePlayer(room, hostId);
     if (!host.isHost) throw new Error('เฉพาะ Host เท่านั้นที่เริ่มเกมได้');
-    if (room.phase === 'PLAYING') throw new Error('เกมกำลังดำเนินอยู่แล้ว');
+    if (room.phase === 'PLAYING' || room.phase === 'DRAFTING') {
+      throw new Error('เกมกำลังดำเนินอยู่แล้ว');
+    }
 
     room.players = room.players.filter((p) => p.connected || p.isBot);
     this.ensureConnectedHost(room);
@@ -930,7 +1009,110 @@ export class GameEngine {
     }
 
     this.clearAllTimers(room);
+    room.ceoDraft = null;
+    room.lastCeoSkillBanner = null;
 
+    // Random CEO Mode: <=5 players get a 15-sec 2-Choose-1 unique Draft! 6-10 get 1 unique random CEO!
+    if (room.settings.ceoSkillMode === 'RANDOM') {
+      const shuffledAvatars = shuffleInPlace(CEO_AVATARS.map((a) => a.id));
+      if (n <= 5) {
+        const choicesByPlayerId = new Map<string, string[]>();
+        const pickedByPlayerId = new Map<string, string>();
+        let cursor = 0;
+
+        for (const p of room.players) {
+          const pair = [shuffledAvatars[cursor], shuffledAvatars[cursor + 1]];
+          cursor += 2;
+          choicesByPlayerId.set(p.id, pair);
+          if (p.isBot) {
+            const botPick = pair[crypto.randomInt(0, pair.length)];
+            pickedByPlayerId.set(p.id, botPick);
+            p.avatarId = botPick;
+          }
+        }
+
+        const draftDurationMs = 15_000;
+        room.phase = 'DRAFTING';
+        room.ceoDraft = {
+          expiresAt: Date.now() + draftDurationMs,
+          choicesByPlayerId,
+          pickedByPlayerId,
+          timer: this.enableAutoTimers
+            ? setTimeout(() => {
+                this.autoCompleteCeoDraft(room.roomCode);
+              }, draftDurationMs)
+            : null,
+        };
+
+        this.addLog(
+          room,
+          `🎲 สุ่มแจกตัวละคร CEO คนละ 2 ตัว! เลือกตัวที่ต้องการภายใน 15 วินาที...`,
+          'info'
+        );
+        this.onBroadcast(room.roomCode);
+        return;
+      } else {
+        // 6-10 players: 1 unique random CEO each immediately
+        room.players.forEach((p, idx) => {
+          p.avatarId = shuffledAvatars[idx % shuffledAvatars.length];
+        });
+      }
+    }
+
+    this.finalizeAndDealGame(room);
+  }
+
+  public pickDraftCeo(roomCode: string, playerId: string, avatarId: string): void {
+    const room = this.requireRoom(roomCode);
+    if (room.phase !== 'DRAFTING' || !room.ceoDraft) {
+      throw new Error('ไม่ได้อยู่ในขั้นตอนเลือกตัวละครสุ่ม');
+    }
+    const player = this.requirePlayer(room, playerId);
+    const choices = room.ceoDraft.choicesByPlayerId.get(player.id);
+    if (!choices || !choices.includes(avatarId)) {
+      throw new Error('ตัวละครนี้ไม่ได้อยู่ในตัวเลือกที่สุ่มให้คุณ');
+    }
+
+    room.ceoDraft.pickedByPlayerId.set(player.id, avatarId);
+    player.avatarId = avatarId;
+
+    const allPicked = room.players.every((p) =>
+      room.ceoDraft!.pickedByPlayerId.has(p.id)
+    );
+    if (allPicked) {
+      if (room.ceoDraft.timer) {
+        clearTimeout(room.ceoDraft.timer);
+        room.ceoDraft.timer = null;
+      }
+      room.ceoDraft = null;
+      this.finalizeAndDealGame(room);
+      return;
+    }
+
+    this.onBroadcast(room.roomCode);
+  }
+
+  private autoCompleteCeoDraft(roomCode: string): void {
+    const room = this.rooms.get(roomCode);
+    if (!room || room.phase !== 'DRAFTING' || !room.ceoDraft) return;
+    if (room.ceoDraft.timer) {
+      clearTimeout(room.ceoDraft.timer);
+      room.ceoDraft.timer = null;
+    }
+    for (const p of room.players) {
+      if (!room.ceoDraft.pickedByPlayerId.has(p.id)) {
+        const choices = room.ceoDraft.choicesByPlayerId.get(p.id);
+        if (choices && choices.length > 0) {
+          p.avatarId = choices[0];
+        }
+      }
+    }
+    room.ceoDraft = null;
+    this.finalizeAndDealGame(room);
+  }
+
+  private finalizeAndDealGame(room: RoomState): void {
+    const n = room.players.length;
     const deckMode = room.settings.deckMode ?? 'STANDARD';
     let finalDrawDeck: Card[] = [];
     let bankruptcyCount = 0;
@@ -1026,6 +1208,8 @@ export class GameEngine {
     room.turnCount = 0;
     room.activeMarketEvent = null;
     room.lastMarketEventType = null;
+    room.lastCeoSkillBanner = null;
+    room.ceoDraft = null;
     room.winnerId = null;
     room.winnerName = null;
     room.mvpAwards = [];
@@ -1033,18 +1217,47 @@ export class GameEngine {
     room.turnCount = 0;
     room.activeMarketEvent = null;
     room.lastMarketEventType = null;
+    room.lastCeoSkillBanner = null;
+    room.ceoDraft = null;
     room.logs = [];
     room.botActionsThisTurn = 0;
     room.botKnowsTopIsBankruptcy = false;
+
+    // Initialize CEO Skills & Passives if enabled!
+    const skillsActive = this.isCeoSkillsActive(room);
+    for (const p of room.players) {
+      const av = getAvatarById(p.avatarId);
+      p.ceoSkillUsesLeft = skillsActive ? av.skillMaxUses : 0;
+      p.privateCeoPeek = null;
+      if (skillsActive && p.avatarId === 'tycoon') {
+        p.hand.push({
+          id: makeId('tycoon2'),
+          ...CARD_DEFINITIONS.COIN_2,
+        });
+      }
+    }
 
     const firstPlayer = room.players[crypto.randomInt(0, room.players.length)];
     room.currentTurnPlayerId = firstPlayer.id;
 
     this.addLog(
       room,
-      `🚀 เริ่มศึก The Great Bankruptcy! (${n} CEO | กองการ์ด: ${deckLabel} | ล้มละลาย ${bankruptcyCount} ใบในกอง)`,
+      `🚀 เริ่มศึก The Great Bankruptcy! (${n} CEO | กองการ์ด: ${deckLabel} | ล้มละลาย ${bankruptcyCount} ใบในกอง${
+        skillsActive ? ' | 🎭 เปิดสกิลประจำตัว CEO!' : ''
+      })`,
       'success'
     );
+    if (skillsActive) {
+      for (const p of room.players) {
+        if (p.avatarId === 'tycoon') {
+          this.addLog(
+            room,
+            `🎩 [ทุนตั้งตัว] CEO ${p.name} เริ่มต้นด้วยเหรียญ 2฿ ฟรี 1 ใบ!`,
+            'market'
+          );
+        }
+      }
+    }
     this.addLog(room, `🎯 เทิร์นแรกเป็นของ CEO ${firstPlayer.name}`, 'action');
     this.syncAndBroadcast(room);
   }
@@ -1071,6 +1284,8 @@ export class GameEngine {
     room.turnCount = 0;
     room.activeMarketEvent = null;
     room.lastMarketEventType = null;
+    room.lastCeoSkillBanner = null;
+    room.ceoDraft = null;
     room.winnerId = null;
     room.winnerName = null;
     room.mvpAwards = [];
@@ -1334,14 +1549,15 @@ export class GameEngine {
       totalValue += getCoinValue(found);
     }
 
-    const discount = this.getBlackMarketDiscount(room);
-    const effectiveCost = Math.max(1, dealDef.cost - discount);
+    const effectiveCost = this.getEffectiveBlackMarketCost(
+      room,
+      player,
+      dealType
+    );
 
     if (totalValue !== effectiveCost) {
       throw new Error(
-        `ตลาดมืดรับเฉพาะเงินพอดีเป๊ะ (ไม่มีเงินทอน)! ต้องจ่าย ${effectiveCost} เหรียญ${
-          discount > 0 ? ' (ลดราคาตลาดกระทิง!)' : ''
-        } แต่คุณเลือก ${totalValue} เหรียญ`
+        `ตลาดมืดรับเฉพาะเงินพอดีเป๊ะ (ไม่มีเงินทอน)! ต้องจ่าย ${effectiveCost} เหรียญ แต่คุณเลือก ${totalValue} เหรียญ`
       );
     }
 
@@ -1445,6 +1661,169 @@ export class GameEngine {
     }
   }
 
+  public useCeoSkill(
+    roomCode: string,
+    playerId: string,
+    targetId?: string
+  ): void {
+    const room = this.requireRoom(roomCode);
+    if (room.phase !== 'PLAYING') throw new Error('เกมยังไม่ได้เริ่ม');
+    if (!this.isCeoSkillsActive(room)) {
+      throw new Error('ห้องนี้ไม่ได้เปิดโหมดสกิลประจำตัว CEO');
+    }
+    const player = this.requirePlayer(room, playerId);
+    if (!player.alive) throw new Error('บริษัทของคุณล้มละลายไปแล้ว');
+    if (room.currentTurnPlayerId !== player.id) {
+      throw new Error('ใช้สกิลประจำตัวได้เฉพาะในเทิร์นของคุณเท่านั้น');
+    }
+    if (room.turnSubPhase !== 'ACTION') {
+      throw new Error('รอให้ขั้นตอนปัจจุบันเสร็จสิ้นก่อน');
+    }
+    if (player.ceoSkillUsesLeft <= 0) {
+      throw new Error('คุณใช้สกิลประจำตัวครบจำนวนแล้วในรอบนี้');
+    }
+
+    const av = getAvatarById(player.avatarId);
+
+    switch (player.avatarId) {
+      case 'wolf': {
+        const nextP = this.getNextAlivePlayer(room, player.id);
+        if (!nextP) throw new Error('ไม่พบผู้เล่นถัดไป');
+        player.ceoSkillUsesLeft -= 1;
+        this.emitCeoSkillBanner(
+          room,
+          player,
+          av.skillName,
+          `ส่งโทษจั่ว +1 ใส่ ${nextP.name}!`
+        );
+        const baseItem: ActionStackItem = {
+          id: makeId('stk'),
+          kind: 'CEO_WOLF_BITE',
+          actorId: player.id,
+          actorName: player.name,
+          targetId: nextP.id,
+          targetName: nextP.name,
+          label: `🐺 ${player.name} ใช้สกิล "ล่าค่าหัว (+1)" ใส่ ${nextP.name}!`,
+        };
+        this.addLog(room, baseItem.label, 'action');
+        this.openActionWindow(room, baseItem);
+        this.syncAndBroadcast(room);
+        return;
+      }
+
+      case 'shark': {
+        if (!targetId) throw new Error('กรุณาเลือกคู่แข่งเป้าหมายบนโต๊ะ');
+        if (targetId === player.id) {
+          throw new Error('ไม่สามารถฮุบกิจการตัวเองได้');
+        }
+        const target = this.requirePlayer(room, targetId);
+        if (!target.alive) throw new Error('เป้าหมายล้มละลายไปแล้ว');
+        player.ceoSkillUsesLeft -= 1;
+        this.emitCeoSkillBanner(
+          room,
+          player,
+          av.skillName,
+          `พุ่งฉกเหรียญใหญ่ที่สุดของ ${target.name}!`
+        );
+        const baseItem: ActionStackItem = {
+          id: makeId('stk'),
+          kind: 'CEO_SHARK_TAKEOVER',
+          actorId: player.id,
+          actorName: player.name,
+          targetId: target.id,
+          targetName: target.name,
+          label: `🦈 ${player.name} ใช้สกิล "ฮุบกิจการ" ฉกเหรียญจาก ${target.name}!`,
+        };
+        this.addLog(room, baseItem.label, 'action');
+        this.openActionWindow(room, baseItem);
+        this.syncAndBroadcast(room);
+        return;
+      }
+
+      case 'crown': {
+        player.ceoSkillUsesLeft -= 1;
+        room.direction = (room.direction * -1) as 1 | -1;
+        const dirText =
+          room.direction === 1 ? 'ตามเข็มนาฬิกา (→)' : 'ทวนเข็มนาฬิกา (←)';
+        this.emitCeoSkillBanner(
+          room,
+          player,
+          av.skillName,
+          `สั่งกลับทิศเป็น ${dirText} ฟรี!`
+        );
+        this.addLog(
+          room,
+          `👑 [คำสั่งบอร์ด] CEO ${player.name} สั่งเปลี่ยนทิศทางการวนเป็น ${dirText} โดยไม่เสียเทิร์น!`,
+          'action'
+        );
+        this.syncAndBroadcast(room);
+        return;
+      }
+
+      case 'eagle': {
+        if (room.drawDeck.length === 0) {
+          throw new Error('กองจั่วไม่มีการ์ดเหลือให้ส่อง');
+        }
+        player.ceoSkillUsesLeft -= 1;
+        const topCard = room.drawDeck[0];
+        player.privateCeoPeek = {
+          id: makeId('peek'),
+          kind: 'EAGLE_TOP',
+          title: '🦅 สายตาเหยี่ยว — การ์ดใบบนสุดของกองจั่ว',
+          cards: [topCard],
+          expiresAt: Date.now() + 6500,
+        };
+        this.addLog(
+          room,
+          `🦅 [สายตาเหยี่ยว] CEO ${player.name} แอบส่องการ์ดใบบนสุดของกองจั่วเงียบๆ!`,
+          'info'
+        );
+        this.syncAndBroadcast(room);
+        return;
+      }
+
+      case 'alien': {
+        if (!targetId) throw new Error('กรุณาเลือกคู่แข่งเป้าหมายบนโต๊ะ');
+        if (targetId === player.id) throw new Error('ไม่สามารถสแกนตัวเองได้');
+        const target = this.requirePlayer(room, targetId);
+        if (!target.alive) throw new Error('เป้าหมายล้มละลายไปแล้ว');
+        player.ceoSkillUsesLeft -= 1;
+        player.privateCeoPeek = {
+          id: makeId('peek'),
+          kind: 'ALIEN_HAND',
+          title: '👽 สแกนจิตต่างดาว — การ์ดในมือคู่แข่ง',
+          targetName: target.name,
+          cards: [...target.hand],
+          expiresAt: Date.now() + 6500,
+        };
+        this.syncAndBroadcast(room);
+        return;
+      }
+
+      case 'robot': {
+        player.ceoSkillUsesLeft -= 1;
+        shuffleInPlace(room.drawDeck);
+        room.botKnowsTopIsBankruptcy = false;
+        this.emitCeoSkillBanner(
+          room,
+          player,
+          av.skillName,
+          'รีรันอัลกอริทึม สับกองจั่วใหม่ฟรี!'
+        );
+        this.addLog(
+          room,
+          `🤖 [อัลกอริทึมแม่นยำ] CEO ${player.name} สับกองจั่วใหม่ทั้งหมดฟรีโดยไม่เสียการ์ด!`,
+          'action'
+        );
+        this.syncAndBroadcast(room);
+        return;
+      }
+
+      default:
+        throw new Error('ตัวละครนี้เป็นสกิลติดตัวอัตโนมัติ (ไม่ต้องกดใช้)');
+    }
+  }
+
   public passActionWindow(roomCode: string, playerId: string): void {
     const room = this.requireRoom(roomCode);
     if (room.turnSubPhase !== 'ACTION_WINDOW' || !room.actionWindow) return;
@@ -1530,8 +1909,111 @@ export class GameEngine {
       return;
     }
 
+    // Crown Passive: If any non-canceled MIRROR on stack was played by Crown, draw 1 safe card!
+    if (this.isCeoSkillsActive(room)) {
+      for (let i = 1; i < stack.length; i++) {
+        const stItem = stack[i];
+        if (stItem.kind === 'MIRROR' && !evalRes.canceled[i]) {
+          const mirrorActor = this.getPlayer(room, stItem.actorId);
+          if (mirrorActor && mirrorActor.alive && mirrorActor.avatarId === 'crown') {
+            const safeIdx = room.drawDeck.findIndex((c) => c.type !== 'BANKRUPTCY');
+            if (safeIdx !== -1) {
+              const [safeCard] = room.drawDeck.splice(safeIdx, 1);
+              mirrorActor.hand.push(safeCard);
+              this.emitCeoSkillBanner(
+                room,
+                mirrorActor,
+                'อำนาจบอร์ด',
+                'สะท้อนสำเร็จ! จั่วการ์ดปลอดภัยฟรี 1 ใบ'
+              );
+              this.addLog(
+                room,
+                `👑 [อำนาจบอร์ด] CEO ${mirrorActor.name} สะท้อนสำเร็จ รับการ์ดปลอดภัยฟรี 1 ใบ!`,
+                'success'
+              );
+            }
+          }
+        }
+      }
+    }
+
     if (base.kind === 'BM_4_STEAL') {
       this.executeSteal(room, actor, evalRes.effectiveTargetId, 'นักสืบแอบฉก');
+      room.turnSubPhase = 'ACTION';
+      this.syncAndBroadcast(room);
+      return;
+    }
+
+    if (base.kind === 'CEO_SHARK_TAKEOVER') {
+      const target = evalRes.effectiveTargetId
+        ? this.getPlayer(room, evalRes.effectiveTargetId)
+        : undefined;
+      if (target && target.alive && target.id !== actor.id) {
+        const targetCoins = target.hand
+          .filter((c) => isCoinCard(c.type))
+          .sort((a, b) => getCoinValue(b) - getCoinValue(a));
+        if (targetCoins.length > 0) {
+          const stolenCoin = targetCoins[0];
+          const idx = target.hand.findIndex((c) => c.id === stolenCoin.id);
+          if (idx !== -1) target.hand.splice(idx, 1);
+          actor.hand.push(stolenCoin);
+          this.addLog(
+            room,
+            `🦈 [ฮุบกิจการ] CEO ${actor.name} ฉกเหรียญ ${stolenCoin.coinValue}฿ จากกระเป๋าของ CEO ${target.name} สำเร็จ!`,
+            'market'
+          );
+        } else {
+          this.addLog(
+            room,
+            `🦈 [ฮุบกิจการ] CEO ${target.name} ไม่มีเหรียญให้ฉกเลย!`,
+            'info'
+          );
+        }
+      }
+      room.turnSubPhase = 'ACTION';
+      this.syncAndBroadcast(room);
+      return;
+    }
+
+    if (base.kind === 'CEO_WOLF_BITE') {
+      const target =
+        (evalRes.effectiveTargetId
+          ? this.getPlayer(room, evalRes.effectiveTargetId)
+          : null) ?? this.getNextAlivePlayer(room, actor.id);
+      let newDebt = room.pendingDraws + 1;
+      if (
+        target &&
+        target.alive &&
+        this.isCeoSkillsActive(room) &&
+        target.avatarId === 'cat' &&
+        target.ceoSkillUsesLeft > 0 &&
+        newDebt >= 2
+      ) {
+        target.ceoSkillUsesLeft -= 1;
+        newDebt -= 1;
+        this.emitCeoSkillBanner(
+          room,
+          target,
+          'เก้าชีวิต',
+          `ลดโทษจั่วลง 1 ใบอัตโนมัติ (เหลือจั่ว ${newDebt} ใบ)!`
+        );
+        this.addLog(
+          room,
+          `😼 [เก้าชีวิต] CEO ${target.name} ลดโทษจั่วสะสมลง 1 ใบอัตโนมัติ!`,
+          'success'
+        );
+      }
+      room.pendingDraws = newDebt;
+      if (target && target.alive) {
+        room.currentTurnPlayerId = target.id;
+        room.botActionsThisTurn = 0;
+        room.botKnowsTopIsBankruptcy = false;
+        this.addLog(
+          room,
+          `🐺 [ล่าค่าหัว] CEO ${target.name} โดนโทษจั่วสะสมเป็น ${newDebt} ใบ!`,
+          'danger'
+        );
+      }
       room.turnSubPhase = 'ACTION';
       this.syncAndBroadcast(room);
       return;
@@ -1652,7 +2134,29 @@ export class GameEngine {
           room.activeMarketEvent?.type === 'TOM_YUM_CRASH' &&
           room.activeMarketEvent.remainingTurns > 0;
         const addDraws = isTomYumCrash ? 3 : 2;
-        const newDebt = room.pendingDraws + addDraws;
+        let newDebt = room.pendingDraws + addDraws;
+        if (
+          target &&
+          target.alive &&
+          this.isCeoSkillsActive(room) &&
+          target.avatarId === 'cat' &&
+          target.ceoSkillUsesLeft > 0 &&
+          newDebt >= 2
+        ) {
+          target.ceoSkillUsesLeft -= 1;
+          newDebt -= 1;
+          this.emitCeoSkillBanner(
+            room,
+            target,
+            'เก้าชีวิต',
+            `ลดโทษจั่วลง 1 ใบอัตโนมัติ (เหลือจั่ว ${newDebt} ใบ)!`
+          );
+          this.addLog(
+            room,
+            `😼 [เก้าชีวิต] CEO ${target.name} ลดโทษจั่วลง 1 ใบอัตโนมัติ (เหลือ ${newDebt} ใบ)!`,
+            'success'
+          );
+        }
         room.pendingDraws = newDebt;
         if (target && target.alive) {
           room.currentTurnPlayerId = target.id;
@@ -2602,7 +3106,7 @@ export class GameEngine {
           this.playCard(roomCode, bot.id, stopCard.id);
           return;
         }
-        const bribeCost = 5 - this.getBlackMarketDiscount(room);
+        const bribeCost = this.getEffectiveBlackMarketCost(room, bot, 'BM_5_STOP');
         const bribe5 = findExactCoinSubset(bot.hand, bribeCost);
         if (
           bribe5 &&
@@ -2715,11 +3219,43 @@ export class GameEngine {
       if (room.botActionsThisTurn < 2) {
         // 1. Buy Tycoon Shield if possible!
         if (bot.tycoonShieldCoins.length === 0) {
-          const shieldCost = 10 - this.getBlackMarketDiscount(room);
+          const shieldCost = this.getEffectiveBlackMarketCost(
+            room,
+            bot,
+            'BM_10_SHIELD'
+          );
           const coins10 = findExactCoinSubset(bot.hand, shieldCost);
           if (coins10) {
             room.botActionsThisTurn += 1;
             this.playBlackMarket(roomCode, bot.id, 'BM_10_SHIELD', coins10);
+            return;
+          }
+        }
+
+        // 1.5 Use Bot Active CEO Skill opportunistically!
+        if (
+          this.isCeoSkillsActive(room) &&
+          bot.ceoSkillUsesLeft > 0 &&
+          crypto.randomInt(0, 100) < 35
+        ) {
+          if (bot.avatarId === 'wolf') {
+            room.botActionsThisTurn += 1;
+            this.useCeoSkill(roomCode, bot.id);
+            return;
+          }
+          if (bot.avatarId === 'shark' && richOpponents.length > 0) {
+            const targetWithCoins = richOpponents.find((o) =>
+              o.hand.some((c) => isCoinCard(c.type))
+            );
+            if (targetWithCoins) {
+              room.botActionsThisTurn += 1;
+              this.useCeoSkill(roomCode, bot.id, targetWithCoins.id);
+              return;
+            }
+          }
+          if (bot.avatarId === 'robot' && room.botKnowsTopIsBankruptcy) {
+            room.botActionsThisTurn += 1;
+            this.useCeoSkill(roomCode, bot.id);
             return;
           }
         }
@@ -2820,6 +3356,10 @@ export class GameEngine {
     const viewer = this.getPlayer(room, viewerPlayerId);
     if (!viewer) return null;
 
+    const skillsActive = this.isCeoSkillsActive(room);
+    const viewerIsEagle = skillsActive && viewer.avatarId === 'eagle';
+    const viewerIsRobot = skillsActive && viewer.avatarId === 'robot';
+
     const publicPlayers: PublicPlayer[] = room.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -2831,6 +3371,10 @@ export class GameEngine {
       handCount: p.hand.length,
       hasTycoonShield: p.tycoonShieldCoins.length > 0,
       winStreak: p.winStreak,
+      ceoSkillUsesLeft: p.ceoSkillUsesLeft,
+      visibleCoinsTotal: viewerIsEagle
+        ? p.hand.reduce((sum, c) => sum + getCoinValue(c), 0)
+        : undefined,
       eliminatedAt: p.eliminatedAt,
       stats: p.stats,
     }));
@@ -2854,6 +3398,35 @@ export class GameEngine {
       room.seeFuture && room.seeFuture.playerId === viewerPlayerId
         ? room.seeFuture
         : null;
+
+    const now = Date.now();
+    const privateCeoPeek =
+      viewer.privateCeoPeek && viewer.privateCeoPeek.expiresAt > now
+        ? viewer.privateCeoPeek
+        : null;
+
+    let ceoDraftPublic: CeoDraftPublicState | null = null;
+    if (room.phase === 'DRAFTING' && room.ceoDraft) {
+      ceoDraftPublic = {
+        expiresAt: room.ceoDraft.expiresAt,
+        myChoices: room.ceoDraft.choicesByPlayerId.get(viewer.id) ?? [],
+        myPickedAvatarId:
+          room.ceoDraft.pickedByPlayerId.get(viewer.id) ?? null,
+        readyCount: room.ceoDraft.pickedByPlayerId.size,
+        totalCount: room.players.length,
+      };
+    }
+
+    let bankruptcyRiskPct: number | null = null;
+    if (viewerIsRobot && room.phase === 'PLAYING') {
+      const bankCount = room.drawDeck.filter(
+        (c) => c.type === 'BANKRUPTCY'
+      ).length;
+      bankruptcyRiskPct =
+        room.drawDeck.length > 0
+          ? Math.round((bankCount / room.drawDeck.length) * 100)
+          : 0;
+    }
 
     return {
       roomCode: room.roomCode,
@@ -2888,7 +3461,11 @@ export class GameEngine {
       lastBanner: room.lastBanner,
       activeMarketEvent: room.activeMarketEvent,
       blackMarketDiscount: this.getBlackMarketDiscount(room),
-      serverTime: Date.now(),
+      lastCeoSkillBanner: room.lastCeoSkillBanner,
+      privateCeoPeek,
+      ceoDraft: ceoDraftPublic,
+      bankruptcyRiskPct,
+      serverTime: now,
     };
   }
 }

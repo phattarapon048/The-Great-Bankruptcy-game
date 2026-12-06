@@ -651,6 +651,14 @@ export const OpponentStrip: React.FC<OpponentStripProps> = ({
                   >
                     {p.handCount}
                   </span>
+                  {p.visibleCoinsTotal !== undefined && (
+                    <span
+                      title={`🦅 สายตาเหยี่ยว: เห็นยอดเหรียญรวม ${p.visibleCoinsTotal}฿`}
+                      className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-300/75 leading-none shadow"
+                    >
+                      💰{p.visibleCoinsTotal}฿
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div className="-mt-6 z-20 -rotate-12 border-2 border-red-500 bg-red-950/95 px-2 py-0.5 rounded text-[9.5px] font-black tracking-wider text-red-200 shadow-lg">

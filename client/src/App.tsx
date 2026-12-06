@@ -24,6 +24,7 @@ import { WinnerScreen } from './components/WinnerScreen';
 import { RulebookModal } from './components/modals/RulebookModal';
 import { AudioSettingsModal } from './components/modals/AudioSettingsModal';
 import { ThemePickerModal } from './components/modals/ThemePickerModal';
+import { CeoDraftModal } from './components/modals/CeoDraftModal';
 
 export const App: React.FC = () => {
   const { themeId, setThemeId } = useTheme();
@@ -206,6 +207,16 @@ export const App: React.FC = () => {
     if (!res.ok && res.error) showError(res.error);
   };
 
+  const handlePickDraftCeo = async (avatarId: string) => {
+    const res = await emitWithAck('game:pickDraftCeo', { avatarId });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
+  const handleUseCeoSkill = async (targetId?: string) => {
+    const res = await emitWithAck('game:useCeoSkill', { targetId });
+    if (!res.ok && res.error) showError(res.error);
+  };
+
   const handleReturnLobby = async () => {
     const res = await emitWithAck('game:returnLobby');
     if (!res.ok && res.error) showError(res.error);
@@ -309,6 +320,12 @@ export const App: React.FC = () => {
           onOpenAudioSettings={() => setShowAudioSettings(true)}
           onOpenThemePicker={() => setShowThemePicker(true)}
         />
+      ) : gameState.phase === 'DRAFTING' && gameState.ceoDraft ? (
+        <CeoDraftModal
+          draft={gameState.ceoDraft}
+          serverTimeOffset={serverTimeOffset}
+          onPickAvatar={handlePickDraftCeo}
+        />
       ) : gameState.phase === 'GAME_OVER' ? (
         <WinnerScreen
           state={gameState}
@@ -321,6 +338,7 @@ export const App: React.FC = () => {
           serverTimeOffset={serverTimeOffset}
           floatingReactions={floatingReactions}
           onPlayCard={handlePlayCard}
+          onUseCeoSkill={handleUseCeoSkill}
           onBlackMarket={handleBlackMarket}
           onPassWindow={handlePassWindow}
           onDraw={handleDraw}

@@ -1,6 +1,8 @@
 export type GameMode = 'NORMAL' | 'HARDCORE';
 
-export type RoomPhase = 'LOBBY' | 'PLAYING' | 'GAME_OVER';
+export type RoomPhase = 'LOBBY' | 'DRAFTING' | 'PLAYING' | 'GAME_OVER';
+
+export type CeoSkillMode = 'OFF' | 'PICK' | 'RANDOM';
 
 export type TurnSubPhase =
   | 'ACTION'
@@ -102,6 +104,7 @@ export interface RoomSettings {
   turnTimeoutSec: 0 | 30 | 45 | 60;
   tableTheme?: TableThemeId;
   enableMarketEvents?: boolean;
+  ceoSkillMode?: CeoSkillMode;
   deckMode?: DeckConfigMode;
   autoDeckStyle?: AutoDeckStyle;
   customDeckCounts?: Partial<DeckCardCounts>;
@@ -178,7 +181,9 @@ export type StackActionKind =
   | 'BM_4_STEAL'
   | 'STOP'
   | 'BM_5_STOP'
-  | 'MIRROR';
+  | 'MIRROR'
+  | 'CEO_WOLF_BITE'
+  | 'CEO_SHARK_TAKEOVER';
 
 export interface ActionStackItem {
   id: string;
@@ -217,8 +222,38 @@ export interface PublicPlayer {
   handCount: number;
   hasTycoonShield: boolean;
   winStreak: number;
+  ceoSkillUsesLeft: number;
+  /** Only populated when viewer has Eagle's passive vision! */
+  visibleCoinsTotal?: number;
   eliminatedAt?: number;
   stats: PlayerStats;
+}
+
+export interface CeoSkillBanner {
+  id: string;
+  actorId: string;
+  actorName: string;
+  avatarId: string;
+  skillName: string;
+  detail: string;
+  timestamp: number;
+}
+
+export interface PrivateCeoPeek {
+  id: string;
+  kind: 'EAGLE_TOP' | 'ALIEN_HAND';
+  title: string;
+  targetName?: string;
+  cards: Card[];
+  expiresAt: number;
+}
+
+export interface CeoDraftPublicState {
+  expiresAt: number;
+  myChoices: string[];
+  myPickedAvatarId: string | null;
+  readyCount: number;
+  totalCount: number;
 }
 
 export interface GameLogEntry {
@@ -294,6 +329,11 @@ export interface ClientGameState {
   lastBanner: BankruptcyBanner | null;
   activeMarketEvent: MarketEventPublicState | null;
   blackMarketDiscount: number;
+  lastCeoSkillBanner: CeoSkillBanner | null;
+  privateCeoPeek: PrivateCeoPeek | null;
+  ceoDraft: CeoDraftPublicState | null;
+  /** Only populated when viewer is Robot CEO (live bankruptcy draw probability 0-100) */
+  bankruptcyRiskPct: number | null;
   serverTime: number;
 }
 

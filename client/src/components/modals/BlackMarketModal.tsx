@@ -35,6 +35,7 @@ interface BlackMarketModalProps {
   isActionWindow: boolean;
   hasTycoonShield: boolean;
   discount?: number;
+  dealExtraDiscounts?: Partial<Record<BlackMarketDealType, number>>;
   onClose: () => void;
   onConfirmDeal: (
     dealType: BlackMarketDealType,
@@ -57,6 +58,7 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
   isActionWindow,
   hasTycoonShield,
   discount = 0,
+  dealExtraDiscounts,
   onClose,
   onConfirmDeal,
 }) => {
@@ -222,7 +224,9 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
         {/* Clean 1-Tap Vertical Deals List */}
         <div className="flex-1 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-2.5">
           {orderedDeals.map((deal) => {
-            const effectiveCost = Math.max(1, deal.cost - discount);
+            const extraDisc = dealExtraDiscounts?.[deal.id] ?? 0;
+            const totalDisc = discount + extraDisc;
+            const effectiveCost = Math.max(1, deal.cost - totalDisc);
             const autoCoins = findExactCoinSubset(hand, effectiveCost);
             const timing = checkTiming(deal);
             const canBuy = Boolean(autoCoins) && timing.ok;
@@ -265,7 +269,7 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
                         : undefined
                     }
                   >
-                    {discount > 0 && (
+                    {totalDisc > 0 && (
                       <span className="text-[9.5px] font-bold line-through opacity-70">
                         {deal.cost}฿
                       </span>
@@ -289,6 +293,11 @@ export const BlackMarketModal: React.FC<BlackMarketModalProps> = ({
                       ) : (
                         <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full bg-sky-950/90 border border-sky-500/50 text-sky-200">
                           ขัดได้
+                        </span>
+                      )}
+                      {extraDisc > 0 && (
+                        <span className="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200">
+                          ✨ สกิล CEO -{extraDisc}฿
                         </span>
                       )}
                     </div>

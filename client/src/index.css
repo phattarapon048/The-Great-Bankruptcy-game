@@ -1212,3 +1212,27 @@
 .animate-targeted-me-edge {
   animation: targeted-me-edge 0.9s ease-in-out infinite;
 }
+
+/* CEO Ultimate Skill Cut-In Diagonal Flash */
+@keyframes ceo-cutin-slash {
+  0% {
+    opacity: 0;
+    transform: translateX(-115%) skewX(-10deg) scale(0.92);
+  }
+  16% {
+    opacity: 1;
+    transform: translateX(0%) skewX(-6deg) scale(1.03);
+  }
+  78% {
+    opacity: 1;
+    transform: translateX(0%) skewX(-6deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(115%) skewX(-10deg) scale(0.95);
+  }
+}
+
+.animate-ceo-cutin {
+  animation: ceo-cutin-slash 2.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

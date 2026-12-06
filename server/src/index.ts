@@ -314,6 +314,30 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on(
+    'game:pickDraftCeo',
+    (payload: { avatarId: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.pickDraftCeo(mem.roomCode, mem.playerId, payload?.avatarId ?? '');
+        return undefined;
+      });
+    }
+  );
+
+  socket.on(
+    'game:useCeoSkill',
+    (payload: { targetId?: string }, ack?: (res: SocketAck) => void) => {
+      safeAck(ack, () => {
+        const mem = engine.getSocketMembership(socket.id);
+        if (!mem) throw new Error('คุณไม่ได้อยู่ในห้องใดๆ');
+        engine.useCeoSkill(mem.roomCode, mem.playerId, payload?.targetId);
+        return undefined;
+      });
+    }
+  );
+
   socket.on('game:returnLobby', (ack?: (res: SocketAck) => void) => {
     safeAck(ack, () => {
       const mem = engine.getSocketMembership(socket.id);
